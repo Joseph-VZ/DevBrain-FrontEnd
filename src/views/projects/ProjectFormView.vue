@@ -1,14 +1,47 @@
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { projectService } from '@/services/projectService'
 
 const router = useRouter()
+
+const route = useRoute()
+
+const projectId = computed(() => route.params.projectId)
+const isEditing = computed(() => Boolean(projectId.value))
 
 const name = ref('')
 const description = ref('')
 const errorMessage = ref('')
 const isSaving = ref(false)
+const isLoading = ref(false)
+
+async function loadProject() {
+  if (!isEditing.value) return
+
+  isLoading.value = true
+  errorMessage.value = ''
+
+  try {
+    const { data } = await projectService.getProject(projectId.value)
+
+    if (data.role !== 'administrador') {
+      errorMessage.value = 'No tienes permisos para editar este proyecto.'
+      return
+    }
+
+    name.value = data.name || ''
+    description.value = data.description || ''
+  } catch (error) {
+    errorMessage.value =
+      error.response?.data?.error ||
+      'No se pudo cargar el proyecto.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+onMounted(loadProject)
 
 async function handleSubmit() {
   errorMessage.value = ''
@@ -21,14 +54,24 @@ async function handleSubmit() {
   isSaving.value = true
 
   try {
-    await projectService.createProject({
+    const projectData = {
       name: name.value.trim(),
       description: description.value.trim(),
-    })
+    }
+
+    if (isEditing.value) {
+      await projectService.updateProject(projectId.value, projectData)
+    } else {
+      await projectService.createProject(projectData)
+    }
 
     router.push({ name: 'projects' })
   } catch (error) {
-    errorMessage.value = error.response?.data?.error || 'No se pudo crear el proyecto.'
+    errorMessage.value =
+      error.response?.data?.error ||
+      (isEditing.value
+        ? 'No se pudo actualizar el proyecto.'
+        : 'No se pudo crear el proyecto.')
   } finally {
     isSaving.value = false
   }
@@ -45,10 +88,20 @@ async function handleSubmit() {
           Volver a proyectos
         </button>
 
-        <p class="mt-12 font-mono text-xs uppercase tracking-[0.2em] text-teal">Nuevo espacio</p>
-        <h1 class="mt-4 font-display text-5xl font-bold leading-tight">Crea un proyecto con memoria.</h1>
+          <p class="mt-12 font-mono text-xs uppercase tracking-[0.2em] text-teal">
+          {{ isEditing ? 'Editar espacio' : 'Nuevo espacio' }}
+        </p>
+
+        <h1 class="mt-4 font-display text-5xl font-bold leading-tight">
+          {{ isEditing ? 'Actualiza tu proyecto.' : 'Crea un proyecto con memoria.' }}
+        </h1>
+
         <p class="mt-5 text-muted">
-          Dale nombre y contexto. Luego podras usarlo para conectar decisiones, responsables y razonamiento tecnico.
+          {{
+            isEditing
+              ? 'Modifica el nombre o la descripcion del proyecto.'
+              : 'Dale nombre y contexto. Luego podras usarlo para conectar decisiones, responsables y razonamiento tecnico.'
+          }}
         </p>
       </aside>
 
@@ -71,7 +124,13 @@ async function handleSubmit() {
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
           <button class="primary-btn" type="submit" :disabled="isSaving">
-            {{ isSaving ? 'Guardando...' : 'Guardar proyecto' }}
+            {{
+              isSaving
+                ? 'Guardando...'
+                : isEditing
+                  ? 'Actualizar proyecto'
+                  : 'Guardar proyecto'
+            }}
           </button>
           <button class="secondary-btn" type="button" @click="router.push({ name: 'projects' })">
             Cancelar
