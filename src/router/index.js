@@ -58,6 +58,13 @@ const router = createRouter({
       component: () => import('@/views/decisions/TimelineView.vue'),
       meta: { requiresAuth: true },
     },
+
+    {
+      path: '/projects/:projectId/edit',
+      name: 'project-edit',
+      component: () => import('@/views/projects/ProjectFormView.vue'),
+      meta: { requiresAuth: true },
+    },
     {
       path: '/projects/:projectId/decisions/new',
       name: 'decision-create',
