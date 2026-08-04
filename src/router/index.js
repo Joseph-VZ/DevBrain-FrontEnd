@@ -25,6 +25,16 @@ const router = createRouter({
       component: () => import('@/views/auth/RegisterView.vue'),
     },
     {
+      path: '/check-email',
+      name: 'check-email',
+      component: () => import('@/views/auth/CheckEmailView.vue'),
+    },
+    {
+      path: '/verify-email/:token',
+      name: 'verify-email',
+      component: () => import('@/views/auth/VerifyEmailView.vue'),
+    },
+    {
       path: '/dashboard',
       name: 'dashboard',
       component: () => import('@/views/projects/ProjectsView.vue'),
@@ -82,9 +92,17 @@ router.beforeEach((to) => {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
 
-  if ((to.name === 'login' || to.name === 'register') && authStore.isAuthenticated) {
-    return { name: 'dashboard' }
-  }
+ if (
+  (
+    to.name === 'login' ||
+    to.name === 'register' ||
+    to.name === 'check-email' ||
+    to.name === 'verify-email'
+  ) &&
+  authStore.isAuthenticated
+) {
+  return { name: 'dashboard' }
+}
 
   return true
 })
