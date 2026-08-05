@@ -445,7 +445,7 @@ onMounted(() => {
       <div class="hero mt-4">
         <div class="hero-content">
           <div class="hero-eyebrow">
-            <span class="pill">Proyecto #{{ projectId }}</span>
+            <span class="pill">Proyecto</span>
             <span v-if="projectCreated" class="hero-meta">creado el {{ projectCreated }}</span>
             <span class="hero-role" :class="`tone-${roleInfo.tone}`">
               <component :is="roleInfo.icon" :size="13" :stroke-width="2.2" />

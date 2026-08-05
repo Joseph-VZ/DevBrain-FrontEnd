@@ -204,7 +204,7 @@ watch(decisionId, () => {
             <span class="font-display text-lg font-bold">DevBrain</span>
           </RouterLink>
           <span class="crumb-sep">/</span>
-          <span class="crumb">Decisión #{{ decisionId }}</span>
+          <span class="crumb">Decisión</span>
         </div>
 
         <button
@@ -227,7 +227,7 @@ watch(decisionId, () => {
         <!-- Encabezado -->
         <div class="detail-head">
           <div class="head-eyebrow">
-            <span class="pill">Decisión #{{ decision.id }}</span>
+            <span class="pill">Decisión</span>
             <span class="status-chip" :class="`chip-${statusMeta.tone}`">{{ statusMeta.label }}</span>
             <span v-if="formattedDate" class="head-date">
               <Clock :size="12" :stroke-width="2" />

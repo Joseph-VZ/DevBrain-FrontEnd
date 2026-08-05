@@ -181,7 +181,7 @@ onMounted(loadExistingDecisions)
             <select v-model="supersedesId" class="field-input">
               <option value="">Ninguna — es nueva</option>
               <option v-for="d in existingDecisions" :key="d.id" :value="d.id">
-                #{{ d.id }} · {{ d.title }}
+                {{ d.title }}
               </option>
             </select>
           </label>
