@@ -135,32 +135,18 @@
 
             <div class="suggestion-container">
               <span class="suggestion-title">
-                Puedes preguntar:
+                Preguntas recomendadas para este proyecto:
               </span>
 
               <div class="suggestion-list">
                 <button
+                  v-for="(suggestion, index) in suggestions"
+                  :key="index"
                   type="button"
                   class="suggestion-button"
-                  @click="question = '¿Cuáles son las decisiones más importantes del proyecto?'"
+                  @click="askSuggestion(suggestion)"
                 >
-                  ¿Cuáles son las decisiones más importantes?
-                </button>
-
-                <button
-                  type="button"
-                  class="suggestion-button"
-                  @click="question = '¿Qué decisiones siguen pendientes?'"
-                >
-                  ¿Qué decisiones siguen pendientes?
-                </button>
-
-                <button
-                  type="button"
-                  class="suggestion-button"
-                  @click="question = 'Resume el contexto técnico del proyecto'"
-                >
-                  Resume el contexto técnico
+                  {{ suggestion }}
                 </button>
               </div>
             </div>
@@ -366,13 +352,7 @@
                 ↑
               </span>
 
-              <span>
-                <small>
-                  Enviar a la IA
-                </small>
-
-                Preguntar
-              </span>
+              <span>Preguntar</span>
             </span>
 
             <span
@@ -381,13 +361,7 @@
             >
               <span class="send-loading"></span>
 
-              <span>
-                <small>
-                  Procesando
-                </small>
-
-                Espera...
-              </span>
+              <span>...</span>
             </span>
           </button>
         </div>
@@ -409,6 +383,7 @@ import { ref, nextTick, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { queryAI } from '@/services/aiService'
+import { decisionService } from '@/services/decisionService'
 
 
 // Router
@@ -447,6 +422,48 @@ const error = ref('')
 
 // Referencia del contenedor del chat
 const chatContainer = ref(null)
+
+
+// Preguntas recomendadas. Arrancan genéricas y se afinan con las
+// decisiones reales del proyecto (ver loadSuggestions).
+const suggestions = ref([
+  '¿Cuáles son las decisiones más importantes del proyecto?',
+  '¿Qué decisiones siguen pendientes?',
+  'Resume el contexto técnico del proyecto',
+])
+
+// Al hacer clic en una recomendación, la enviamos directo.
+const askSuggestion = (text) => {
+  question.value = text
+  sendQuestion()
+}
+
+const loadSuggestions = async () => {
+  try {
+    const { data } = await decisionService.getDecisions(projectId)
+    const decisions = Array.isArray(data) ? data : []
+
+    if (!decisions.length) return
+
+    // Preguntas construidas a partir de las decisiones más recientes.
+    const fromDecisions = decisions
+      .slice(0, 2)
+      .map((decision) => `¿Por qué se decidió "${decision.title}"?`)
+
+    const hasObsolete = decisions.some((decision) => decision.status === 'obsoleta')
+
+    const generic = [
+      '¿Qué decisiones siguen pendientes de votación?',
+      hasObsolete
+        ? '¿Qué decisiones quedaron obsoletas y por qué?'
+        : 'Resume las decisiones más recientes del proyecto',
+    ]
+
+    suggestions.value = [...fromDecisions, ...generic].slice(0, 4)
+  } catch {
+    // Si falla la carga, se quedan las sugerencias genéricas por defecto.
+  }
+}
 
 
 // Enviar pregunta
@@ -534,6 +551,7 @@ const scrollToBottom = async () => {
 onMounted(() => {
 
   scrollToBottom()
+  loadSuggestions()
 
 })
 </script>
@@ -1474,22 +1492,24 @@ onMounted(() => {
 }
 
 .send-button {
-  width: 150px;
+  width: 116px;
   flex-shrink: 0;
-  border-radius: 1rem;
+  align-self: flex-end;
+  border-radius: 0.85rem;
   background:
     linear-gradient(
       135deg,
       var(--color-iris),
       #69dcef
     );
-  padding: 0.75rem;
+  padding: 0.6rem;
   color: #08091a;
   font-family: var(--font-display);
-  font-weight: 900;
+  font-size: 0.85rem;
+  font-weight: 800;
   box-shadow:
-    0 18px 40px rgba(123, 123, 255, 0.25),
-    0 0 30px rgba(105, 220, 239, 0.08);
+    0 12px 28px rgba(123, 123, 255, 0.22),
+    0 0 22px rgba(105, 220, 239, 0.07);
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease,
@@ -1519,12 +1539,12 @@ onMounted(() => {
 
 .send-icon {
   display: grid;
-  width: 2rem;
-  height: 2rem;
+  width: 1.5rem;
+  height: 1.5rem;
   place-items: center;
-  border-radius: 0.6rem;
+  border-radius: 0.5rem;
   background: rgba(8, 9, 26, 0.12);
-  font-size: 1.05rem;
+  font-size: 0.9rem;
 }
 
 .send-button-content > span:last-child {

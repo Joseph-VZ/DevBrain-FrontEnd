@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { decisionService } from '@/services/decisionService'
 
@@ -10,21 +10,36 @@ const projectId = computed(() => route.params.projectId)
 
 const title = ref('')
 const description = ref('')
-const alternatives = ref(['', ''])
+const alternatives = ref([''])
+const consequences = ref('')
+const closesAt = ref('')
+const supersedesId = ref('')
 const errorMessage = ref('')
 const isSaving = ref(false)
+
+// Decisiones existentes del proyecto (para el linaje "reemplaza a...").
+const existingDecisions = ref([])
 
 function addAlternative() {
   alternatives.value.push('')
 }
 
 function removeAlternative(index) {
-  if (alternatives.value.length <= 2) return
+  if (alternatives.value.length <= 1) return
   alternatives.value.splice(index, 1)
 }
 
 function backToTimeline() {
   router.push({ name: 'project-timeline', params: { projectId: projectId.value } })
+}
+
+async function loadExistingDecisions() {
+  try {
+    const { data } = await decisionService.getDecisions(projectId.value)
+    existingDecisions.value = data
+  } catch {
+    // Si no se pueden cargar, el selector de "reemplaza a" simplemente queda vacío.
+  }
 }
 
 async function handleSubmit() {
@@ -42,8 +57,8 @@ async function handleSubmit() {
     return
   }
 
-  if (cleanAlternatives.length < 2) {
-    errorMessage.value = 'Debes registrar al menos 2 alternativas evaluadas.'
+  if (cleanAlternatives.length < 1) {
+    errorMessage.value = 'Registra al menos una alternativa u opción elegida.'
     return
   }
 
@@ -55,6 +70,9 @@ async function handleSubmit() {
       title: title.value.trim(),
       description: description.value.trim(),
       alternatives: cleanAlternatives,
+      consequences: consequences.value.trim() || null,
+      closesAt: closesAt.value || null,
+      supersedesId: supersedesId.value || null,
     })
 
     router.push({ name: 'project-timeline', params: { projectId: projectId.value } })
@@ -64,6 +82,8 @@ async function handleSubmit() {
     isSaving.value = false
   }
 }
+
+onMounted(loadExistingDecisions)
 </script>
 
 <template>
@@ -86,7 +106,8 @@ async function handleSubmit() {
         <ul class="mt-8 space-y-3 text-sm text-muted">
           <li class="flex items-center gap-3"><span class="tip-dot"></span> Título claro y accionable</li>
           <li class="flex items-center gap-3"><span class="tip-dot"></span> Contexto suficiente para votar</li>
-          <li class="flex items-center gap-3"><span class="tip-dot"></span> Mínimo 2 alternativas</li>
+          <li class="flex items-center gap-3"><span class="tip-dot"></span> Documenta las consecuencias</li>
+          <li class="flex items-center gap-3"><span class="tip-dot"></span> Si reemplaza a otra, márcalo</li>
         </ul>
       </aside>
 
@@ -108,7 +129,7 @@ async function handleSubmit() {
         <div>
           <div class="flex items-center justify-between">
             <span class="field-label">Alternativas evaluadas</span>
-            <span class="font-mono text-xs text-faint">mínimo 2</span>
+            <span class="font-mono text-xs text-faint">al menos 1</span>
           </div>
 
           <div class="mt-3 space-y-3">
@@ -118,10 +139,10 @@ async function handleSubmit() {
                 v-model="alternatives[index]"
                 class="field-input !mt-0 flex-1"
                 type="text"
-                :placeholder="`Alternativa ${index + 1}`"
+                :placeholder="index === 0 ? 'Opción elegida' : `Alternativa ${index + 1}`"
               />
               <button
-                v-if="alternatives.length > 2"
+                v-if="alternatives.length > 1"
                 class="alt-remove"
                 type="button"
                 title="Quitar alternativa"
@@ -133,6 +154,37 @@ async function handleSubmit() {
           </div>
 
           <button class="alt-add" type="button" @click="addAlternative">+ Agregar alternativa</button>
+        </div>
+
+        <label class="block">
+          <span class="field-label">Consecuencias / trade-offs que aceptamos</span>
+          <span class="mt-1 block font-mono text-xs text-faint">
+            Qué sacrificamos a sabiendas con esta decisión. Opcional, pero es oro 6 meses después.
+          </span>
+          <textarea
+            v-model="consequences"
+            class="field-input min-h-24 resize-y"
+            placeholder="Ej. Perdemos compatibilidad con MySQL y sube el costo de infraestructura ~15%."
+          ></textarea>
+        </label>
+
+        <div class="grid gap-5 sm:grid-cols-2">
+          <label class="block">
+            <span class="field-label">Cierre de votación</span>
+            <span class="mt-1 block font-mono text-xs text-faint">Tras esta fecha ya no se puede votar.</span>
+            <input v-model="closesAt" class="field-input" type="datetime-local" />
+          </label>
+
+          <label class="block">
+            <span class="field-label">Reemplaza a</span>
+            <span class="mt-1 block font-mono text-xs text-faint">Decisión que esta deja obsoleta.</span>
+            <select v-model="supersedesId" class="field-input">
+              <option value="">Ninguna — es nueva</option>
+              <option v-for="d in existingDecisions" :key="d.id" :value="d.id">
+                #{{ d.id }} · {{ d.title }}
+              </option>
+            </select>
+          </label>
         </div>
 
         <p v-if="errorMessage" class="alert-error">{{ errorMessage }}</p>
@@ -189,6 +241,7 @@ async function handleSubmit() {
   padding: 0.95rem 1rem;
   color: var(--color-text);
   outline: none;
+  color-scheme: dark;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .field-input:focus {
