@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { Users, Crown } from 'lucide-vue-next'
 import api from '@/services/api'
 
 const props = defineProps({
@@ -29,21 +30,22 @@ async function fetchStats() {
 
 onMounted(fetchStats)
 
-// Valor máximo entre todos los miembros (para escalar las barras proporcionalmente)
-const maxValue = computed(() => {
-  if (!porMiembro.value.length) return 0
-  return Math.max(
-    ...porMiembro.value.map((m) =>
-      Math.max(m.decisionesPropuestas ?? 0, m.votosEmitidos ?? 0),
-    ),
-  )
-})
-
-const hasActivity = computed(() =>
-  porMiembro.value.some(
-    (m) => (m.decisionesPropuestas ?? 0) > 0 || (m.votosEmitidos ?? 0) > 0,
-  ),
+// Miembros normalizados y ordenados por contribución total (ranking).
+const ranking = computed(() =>
+  porMiembro.value
+    .map((m) => ({
+      userId: m.userId,
+      name: m.name,
+      dec: m.decisionesPropuestas ?? 0,
+      votos: m.votosEmitidos ?? 0,
+      total: (m.decisionesPropuestas ?? 0) + (m.votosEmitidos ?? 0),
+    }))
+    .sort((a, b) => b.total - a.total),
 )
+
+const maxTotal = computed(() => Math.max(1, ...ranking.value.map((m) => m.total)))
+
+const hasActivity = computed(() => ranking.value.some((m) => m.total > 0))
 
 function initials(name) {
   const base = name || 'U'
@@ -55,9 +57,8 @@ function initials(name) {
     .toUpperCase()
 }
 
-function barWidth(value) {
-  if (!maxValue.value) return 0
-  return Math.round((value / maxValue.value) * 100)
+function segWidth(value) {
+  return (value / maxTotal.value) * 100
 }
 
 defineExpose({ fetchStats })
@@ -65,29 +66,32 @@ defineExpose({ fetchStats })
 
 <template>
   <div class="activity-card">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="chart-head">
       <div>
-        <p class="font-mono text-xs uppercase tracking-[0.18em] text-teal">Colaboración</p>
-        <h3 class="mt-1 font-display text-xl font-bold">Actividad del equipo</h3>
+        <p class="eyebrow">Colaboración</p>
+        <h3 class="chart-title">Ranking de actividad</h3>
       </div>
-      <div class="flex items-center gap-4 text-xs text-muted">
-        <span class="flex items-center gap-1.5">
-          <span class="legend-dot bg-iris-dot"></span>
-          Decisiones propuestas
+      <div class="legend">
+        <span class="legend-item">
+          <span class="legend-dot dot-iris"></span>
+          Decisiones
         </span>
-        <span class="flex items-center gap-1.5">
-          <span class="legend-dot bg-teal-dot"></span>
-          Votos emitidos
+        <span class="legend-item">
+          <span class="legend-dot dot-teal"></span>
+          Votos
         </span>
       </div>
     </div>
 
     <!-- Loading -->
-    <div v-if="isLoading" class="mt-6 space-y-4">
-      <div v-for="n in 3" :key="n" class="space-y-2">
-        <div class="skeleton-line w-28"></div>
-        <div class="skeleton-line w-full"></div>
-        <div class="skeleton-line w-full"></div>
+    <div v-if="isLoading" class="mt-6 space-y-3">
+      <div v-for="n in 3" :key="n" class="rank-row skeleton">
+        <span class="rank-badge skeleton-block"></span>
+        <span class="avatar skeleton-block"></span>
+        <div class="rank-body">
+          <div class="skeleton-line w-28"></div>
+          <div class="skeleton-line w-full"></div>
+        </div>
       </div>
     </div>
 
@@ -95,39 +99,37 @@ defineExpose({ fetchStats })
     <p v-else-if="errorMsg" class="alert-error mt-6">{{ errorMsg }}</p>
 
     <!-- Estado vacío -->
-    <div v-else-if="!porMiembro.length || !hasActivity" class="empty">
-      <div class="empty-icon">📊</div>
+    <div v-else-if="!ranking.length || !hasActivity" class="empty">
+      <Users :size="30" :stroke-width="1.6" class="empty-ic" />
       <p class="mt-2 text-sm text-muted">Todavía no hay actividad registrada en este proyecto.</p>
     </div>
 
-    <!-- Gráfica -->
-    <div v-else class="mt-6 space-y-5">
-      <div v-for="miembro in porMiembro" :key="miembro.userId" class="space-y-2">
-        <div class="flex items-center gap-2.5">
-          <span class="avatar">{{ initials(miembro.name) }}</span>
-          <p class="text-sm font-semibold">{{ miembro.name }}</p>
-        </div>
+    <!-- Ranking -->
+    <div v-else class="mt-5 space-y-2.5">
+      <div
+        v-for="(m, i) in ranking"
+        :key="m.userId"
+        class="rank-row"
+        :class="{ leader: i === 0 && m.total > 0 }"
+      >
+        <span class="rank-badge" :class="`pos-${i + 1}`">{{ i + 1 }}</span>
+        <span class="avatar">{{ initials(m.name) }}</span>
 
-        <!-- Decisiones propuestas -->
-        <div class="bar-row">
-          <div class="bar-track">
-            <div
-              class="bar-fill fill-iris"
-              :style="{ width: barWidth(miembro.decisionesPropuestas ?? 0) + '%' }"
-            ></div>
+        <div class="rank-body">
+          <div class="rank-head">
+            <span class="rank-name">
+              {{ m.name }}
+              <Crown v-if="i === 0 && m.total > 0" :size="13" :stroke-width="2.2" class="crown" />
+            </span>
+            <span class="rank-total">{{ m.total }}</span>
           </div>
-          <span class="bar-value">{{ miembro.decisionesPropuestas ?? 0 }}</span>
-        </div>
 
-        <!-- Votos emitidos -->
-        <div class="bar-row">
-          <div class="bar-track">
-            <div
-              class="bar-fill fill-teal"
-              :style="{ width: barWidth(miembro.votosEmitidos ?? 0) + '%' }"
-            ></div>
+          <div class="stack-track">
+            <div class="seg seg-iris" :style="{ width: segWidth(m.dec) + '%' }"></div>
+            <div class="seg seg-teal" :style="{ width: segWidth(m.votos) + '%' }"></div>
           </div>
-          <span class="bar-value">{{ miembro.votosEmitidos ?? 0 }}</span>
+
+          <p class="rank-sub">{{ m.dec }} decisiones · {{ m.votos }} votos</p>
         </div>
       </div>
     </div>
@@ -142,69 +144,182 @@ defineExpose({ fetchStats })
   padding: 1.5rem;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
 }
-.legend-dot {
-  width: 0.65rem;
-  height: 0.65rem;
-  border-radius: 0.2rem;
-  display: inline-block;
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
-.bg-iris-dot {
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-teal);
+}
+.chart-title {
+  margin-top: 0.25rem;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.legend {
+  display: flex;
+  gap: 1rem;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: var(--color-muted);
+}
+.legend-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 0.2rem;
+}
+.dot-iris {
   background: var(--color-iris);
 }
-.bg-teal-dot {
+.dot-teal {
   background: var(--color-teal);
+}
+
+/* ── Fila del ranking ── */
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(8, 9, 26, 0.38);
+  padding: 0.8rem 0.95rem;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+.rank-row:hover {
+  transform: translateX(3px);
+  border-color: rgba(123, 123, 255, 0.28);
+  background: rgba(23, 26, 56, 0.55);
+}
+.rank-row.leader {
+  border-color: rgba(255, 180, 84, 0.32);
+  background: linear-gradient(90deg, rgba(255, 180, 84, 0.08), rgba(8, 9, 26, 0.38) 45%);
+}
+.rank-badge {
+  display: grid;
+  width: 1.55rem;
+  height: 1.55rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--color-muted);
+}
+.rank-badge.pos-1 {
+  border-color: rgba(255, 180, 84, 0.4);
+  background: rgba(255, 180, 84, 0.14);
+  color: var(--color-amber);
+}
+.rank-badge.pos-2 {
+  border-color: rgba(200, 205, 225, 0.35);
+  background: rgba(200, 205, 225, 0.12);
+  color: #c8cde1;
+}
+.rank-badge.pos-3 {
+  border-color: rgba(205, 145, 105, 0.35);
+  background: rgba(205, 145, 105, 0.12);
+  color: #d8a583;
 }
 .avatar {
   display: inline-grid;
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 2.1rem;
+  height: 2.1rem;
   flex-shrink: 0;
   place-items: center;
   border-radius: 9999px;
   background: linear-gradient(135deg, var(--color-iris), var(--color-teal));
   color: #08091a;
   font-family: var(--font-display);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 900;
 }
-.bar-row {
+.rank-body {
+  flex: 1;
+  min-width: 0;
+}
+.rank-head {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
-.bar-track {
-  flex: 1;
-  height: 0.7rem;
+.rank-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.crown {
+  flex-shrink: 0;
+  color: var(--color-amber);
+}
+.rank-total {
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 900;
+  color: var(--color-text);
+}
+.stack-track {
+  display: flex;
+  height: 0.6rem;
+  margin-top: 0.5rem;
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.06);
   overflow: hidden;
 }
-.bar-fill {
+.seg {
   height: 100%;
-  border-radius: 9999px;
-  transition: width 0.5s ease;
-  min-width: 2px;
+  transition: width 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
-.fill-iris {
-  background: linear-gradient(90deg, var(--color-iris), #6fdfff);
+.seg-iris {
+  background: linear-gradient(90deg, var(--color-iris), #9a9bff);
 }
-.fill-teal {
-  background: linear-gradient(90deg, var(--color-teal), #7bffe4);
+.seg-teal {
+  background: linear-gradient(90deg, #2fe6c8, #7bffe4);
 }
-.bar-value {
-  width: 1.6rem;
-  text-align: right;
+.rank-sub {
+  margin-top: 0.45rem;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
+  font-size: 0.68rem;
+  color: var(--color-faint);
+}
+
+/* ── Skeleton / vacío / error ── */
+.skeleton-block {
+  background: rgba(255, 255, 255, 0.06);
+  animation: shimmer 1.4s infinite;
 }
 .skeleton-line {
-  height: 0.7rem;
+  height: 0.6rem;
   border-radius: 9999px;
   background: linear-gradient(90deg, rgba(17, 19, 43, 0.7), rgba(255, 255, 255, 0.08), rgba(17, 19, 43, 0.7));
   background-size: 220% 100%;
   animation: shimmer 1.4s infinite;
+}
+.skeleton-line + .skeleton-line {
+  margin-top: 0.5rem;
 }
 @keyframes shimmer {
   to {
@@ -215,9 +330,9 @@ defineExpose({ fetchStats })
   padding: 2.5rem 1rem;
   text-align: center;
 }
-.empty-icon {
-  font-size: 2rem;
-  opacity: 0.6;
+.empty-ic {
+  color: var(--color-faint);
+  opacity: 0.7;
 }
 .alert-error {
   border-radius: 0.75rem;
@@ -227,8 +342,10 @@ defineExpose({ fetchStats })
   color: var(--color-rose);
 }
 @media (prefers-reduced-motion: reduce) {
-  .bar-fill,
-  .skeleton-line {
+  .seg,
+  .skeleton-line,
+  .skeleton-block,
+  .rank-row {
     transition: none;
     animation: none;
   }

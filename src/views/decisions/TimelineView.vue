@@ -5,8 +5,29 @@ import { decisionService } from '@/services/decisionService'
 import { projectService } from '@/services/projectService'
 import { statsService } from '@/services/statsService'
 import { useAuthStore } from '@/stores/auth'
+import {
+  Users,
+  Plus,
+  ArrowLeft,
+  Search,
+  Trash2,
+  X,
+  Crown,
+  Code2,
+  Eye,
+  User,
+  Brain,
+  Vote,
+  AlertTriangle,
+  ArrowLeftRight,
+  Lock,
+  Clock,
+  Network,
+  List,
+} from 'lucide-vue-next'
 import TeamActivityChart from '@/components/TeamActivityChart.vue'
 import DecisionChart from '@/components/DecisionChart.vue'
+import NeuralDecisionMap from '@/components/NeuralDecisionMap.vue'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
 
 const route = useRoute()
@@ -39,6 +60,17 @@ const projectDescription = computed(
   () => project.value?.description || 'El historial cronológico de decisiones de este proyecto. Lo más reciente primero.',
 )
 const isAdmin = computed(() => project.value?.role === 'administrador')
+
+// Rol del usuario en el proyecto: etiqueta + icono + tono para el badge del hero.
+const roleInfo = computed(() => {
+  const map = {
+    administrador: { label: 'Administrador', icon: Crown, tone: 'amber' },
+    desarrollador: { label: 'Desarrollador', icon: Code2, tone: 'iris' },
+    colaborador: { label: 'Colaborador', icon: Users, tone: 'iris' },
+    lector: { label: 'Lector', icon: Eye, tone: 'muted' },
+  }
+  return map[project.value?.role] || { label: 'Miembro', icon: User, tone: 'iris' }
+})
 
 // Stack de avatares del hero.
 const visibleMembers = computed(() => members.value.slice(0, 5))
@@ -196,29 +228,40 @@ function statusFor(decision) {
 
 const searchQuery = ref('')
 
+// Vista de la memoria: mapa neuronal (grafo) o lista cronológica.
+const viewMode = ref('graph')
+
+// Decisiones: es lo principal, se muestra en cuanto responde el endpoint
+// (sin esperar a stats ni al proyecto → el mapa aparece más rápido).
 async function loadTimeline() {
   isLoading.value = true
   errorMessage.value = ''
+
+  try {
+    const { data } = await decisionService.getDecisions(projectId.value, searchQuery.value.trim())
+    decisions.value = data
+  } catch (error) {
+    errorMessage.value = 'No se pudieron cargar las decisiones del proyecto.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Metadatos (proyecto + estadísticas) en paralelo, sin bloquear las decisiones.
+async function loadMeta() {
   statsLoading.value = true
 
   try {
-    const [decisionsResponse, projectsResponse, statsResponse] = await Promise.all([
-      decisionService.getDecisions(projectId.value, searchQuery.value.trim()),
+    const [projectsResponse, statsResponse] = await Promise.all([
       projectService.getProjects().catch(() => ({ data: [] })),
-      // Ajustamos el valor por defecto aquí también
-      statsService.getProjectStats(projectId.value).catch(() => ({ 
-        data: { totalDecisiones: 0, totalVotos: 0, totalMiembros: 0 } 
-      }))
+      statsService.getProjectStats(projectId.value).catch(() => ({
+        data: { totalDecisiones: 0, totalVotos: 0, totalMiembros: 0 },
+      })),
     ])
 
-    decisions.value = decisionsResponse.data
-    // Asignamos directamente la respuesta del servidor
-    stats.value = statsResponse.data 
     project.value = projectsResponse.data.find((item) => String(item.id) === String(projectId.value))
-  } catch (error) {
-    errorMessage.value = 'No se pudieron cargar los datos del proyecto.'
+    stats.value = statsResponse.data
   } finally {
-    isLoading.value = false
     statsLoading.value = false
   }
 }
@@ -232,6 +275,7 @@ function goToDecision(decision) {
 
 onMounted(() => {
   loadTimeline()
+  loadMeta()
   loadMembers()
 })
 </script>
@@ -259,11 +303,13 @@ onMounted(() => {
 
         <div class="flex items-center gap-2.5">
           <button class="header-btn" type="button" @click="openMembers">
-            <span>Participantes</span>
+            <Users :size="16" :stroke-width="2" />
+            <span class="hide-sm">Participantes</span>
             <span class="btn-badge">{{ members.length }}</span>
           </button>
           <RouterLink class="header-btn primary" :to="{ name: 'decision-create', params: { projectId } }">
-            ＋ Nueva decisión
+            <Plus :size="16" :stroke-width="2.5" />
+            <span class="hide-sm">Nueva decisión</span>
           </RouterLink>
         </div>
       </nav>
@@ -277,7 +323,7 @@ onMounted(() => {
           <div class="drawer-head">
             <div class="flex items-start justify-between">
               <div class="flex items-center gap-3">
-                <span class="drawer-icon">👥</span>
+                <span class="drawer-icon"><Users :size="22" :stroke-width="2" /></span>
                 <div>
                   <p class="font-mono text-xs uppercase tracking-[0.2em] text-iris">Participantes</p>
                   <h2 class="mt-1 font-display text-2xl font-bold leading-tight">{{ projectName }}</h2>
@@ -345,7 +391,7 @@ onMounted(() => {
                   title="Quitar del proyecto"
                   @click="askRemoveMember(member)"
                 >
-                  🗑
+                  <Trash2 :size="15" :stroke-width="2" />
                 </button>
               </li>
             </ul>
@@ -368,7 +414,7 @@ onMounted(() => {
                   title="Cancelar invitación"
                   @click="cancelInvite(invite)"
                 >
-                  ×
+                  <X :size="15" :stroke-width="2.2" />
                 </button>
               </li>
             </ul>
@@ -389,7 +435,10 @@ onMounted(() => {
     />
 
     <section class="relative mx-auto max-w-6xl px-6 pb-16 pt-8">
-      <RouterLink class="back-chip" :to="{ name: 'projects' }">← Proyectos</RouterLink>
+      <RouterLink class="back-chip" :to="{ name: 'projects' }">
+        <ArrowLeft :size="14" :stroke-width="2.2" />
+        Proyectos
+      </RouterLink>
 
       <!-- HERO -->
       <div class="hero mt-4">
@@ -397,7 +446,10 @@ onMounted(() => {
           <div class="hero-eyebrow">
             <span class="pill">Proyecto #{{ projectId }}</span>
             <span v-if="projectCreated" class="hero-meta">creado el {{ projectCreated }}</span>
-            <span class="hero-role">{{ roleLabels[project?.role] || 'Miembro' }}</span>
+            <span class="hero-role" :class="`tone-${roleInfo.tone}`">
+              <component :is="roleInfo.icon" :size="13" :stroke-width="2.2" />
+              {{ roleInfo.label }}
+            </span>
           </div>
 
           <h1 class="hero-title">{{ projectName }}</h1>
@@ -423,20 +475,23 @@ onMounted(() => {
             </button>
 
             <RouterLink class="hero-cta" :to="{ name: 'decision-create', params: { projectId } }">
-              ＋ Registrar decisión
+              <Plus :size="18" :stroke-width="2.5" />
+              Registrar decisión
             </RouterLink>
           </div>
         </div>
 
-        <!-- Núcleo de memoria -->
-        <div class="hero-orbit" aria-hidden="true">
-          <span class="orbit-ring ring-1"></span>
-          <span class="orbit-ring ring-2"></span>
-          <span class="orbit-ring ring-3"></span>
-          <div class="orbit-core">
-            <strong>{{ statsLoading ? '·' : (stats.totalDecisiones ?? 0) }}</strong>
-            <small>decisiones</small>
+        <!-- Núcleo de memoria (aritos) -->
+        <div class="hero-orbit-wrap" aria-hidden="true">
+          <div class="hero-orbit">
+            <span class="orbit-ring ring-1"></span>
+            <span class="orbit-ring ring-2"></span>
+            <span class="orbit-ring ring-3"></span>
+            <div class="orbit-core">
+              <strong>{{ statsLoading ? '·' : (stats.totalDecisiones ?? 0) }}</strong>
+            </div>
           </div>
+          <span class="orbit-caption">decisiones registradas</span>
         </div>
       </div>
 
@@ -448,7 +503,7 @@ onMounted(() => {
         <template v-else>
           <article class="stat-card">
             <div class="stat-top">
-              <span class="stat-icon icon-iris">🧠</span>
+              <span class="stat-icon icon-iris"><Brain :size="20" :stroke-width="2" /></span>
               <span class="stat-label">Decisiones</span>
             </div>
             <strong class="stat-value">{{ stats.totalDecisiones }}</strong>
@@ -456,7 +511,7 @@ onMounted(() => {
           </article>
           <article class="stat-card">
             <div class="stat-top">
-              <span class="stat-icon icon-teal">🗳️</span>
+              <span class="stat-icon icon-teal"><Vote :size="20" :stroke-width="2" /></span>
               <span class="stat-label">Votos</span>
             </div>
             <strong class="stat-value">{{ stats.totalVotos }}</strong>
@@ -464,7 +519,7 @@ onMounted(() => {
           </article>
           <article class="stat-card">
             <div class="stat-top">
-              <span class="stat-icon icon-amber">👥</span>
+              <span class="stat-icon icon-amber"><Users :size="20" :stroke-width="2" /></span>
               <span class="stat-label">Miembros</span>
             </div>
             <strong class="stat-value">{{ stats.totalMiembros }}</strong>
@@ -473,31 +528,27 @@ onMounted(() => {
         </template>
       </div>
 
-      <!-- ANALÍTICA -->
-      <div class="section-block mt-10">
-        <div class="section-head">
-          <div>
-            <p class="eyebrow-mono">Analítica</p>
-            <h2 class="section-title-lg">Pulso del equipo</h2>
-          </div>
-        </div>
-        <div class="mt-5 space-y-5">
-          <TeamActivityChart :project-id="projectId" />
-          <DecisionChart :project-id="projectId" />
-        </div>
-      </div>
-
-      <!-- DECISIONES -->
-      <div class="section-head decisions-head mt-10">
+      <!-- MEMORIA: mapa neuronal / lista -->
+      <div class="section-head decisions-head mt-12">
         <div>
-          <p class="eyebrow-mono">Memoria</p>
+          <p class="eyebrow-mono">Memoria viva</p>
           <h2 class="section-title-lg">
-            {{ decisions.length }} {{ decisions.length === 1 ? 'decisión' : 'decisiones' }}
+            {{ decisions.length }} {{ decisions.length === 1 ? 'decisión conectada' : 'decisiones conectadas' }}
           </h2>
         </div>
-        <div class="timeline-tools">
+        <div class="memory-tools">
+          <div class="view-toggle">
+            <button type="button" :class="{ active: viewMode === 'graph' }" @click="viewMode = 'graph'">
+              <Network :size="15" :stroke-width="2" />
+              <span class="hide-xs">Mapa</span>
+            </button>
+            <button type="button" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'">
+              <List :size="15" :stroke-width="2" />
+              <span class="hide-xs">Lista</span>
+            </button>
+          </div>
           <div class="search-box">
-            <span class="search-icon">⌕</span>
+            <Search class="search-icon" :size="16" :stroke-width="2" />
             <input
               v-model="searchQuery"
               class="search-input"
@@ -512,6 +563,15 @@ onMounted(() => {
       </div>
 
       <p v-if="errorMessage" class="alert-error mt-6">{{ errorMessage }}</p>
+
+      <!-- Mapa neuronal 3D -->
+      <NeuralDecisionMap
+        v-else-if="viewMode === 'graph'"
+        class="mt-6"
+        :decisions="decisions"
+        :loading="isLoading"
+        @select="goToDecision"
+      />
 
       <div v-else-if="isLoading" class="mt-6 space-y-4">
         <div v-for="item in 3" :key="item" class="skeleton-card"></div>
@@ -545,17 +605,20 @@ onMounted(() => {
               class="mt-3 flex flex-wrap items-center gap-2"
             >
               <span v-if="decision.supersededBy" class="meta-badge rose">
-                ⚠ Reemplazada por #{{ decision.supersededBy.id }}
+                <AlertTriangle :size="12" :stroke-width="2.2" />
+                Reemplazada por #{{ decision.supersededBy.id }}
               </span>
               <span v-if="decision.supersedes" class="meta-badge iris">
-                ↔ Reemplaza a #{{ decision.supersedes.id }}
+                <ArrowLeftRight :size="12" :stroke-width="2.2" />
+                Reemplaza a #{{ decision.supersedes.id }}
               </span>
               <span
                 v-if="decision.closesAt"
                 class="meta-badge"
                 :class="decision.votingClosed ? 'muted' : 'teal'"
               >
-                {{ decision.votingClosed ? '🔒 Votación cerrada' : '⏳ Cierra ' + formatCloseDate(decision.closesAt) }}
+                <component :is="decision.votingClosed ? Lock : Clock" :size="12" :stroke-width="2.2" />
+                {{ decision.votingClosed ? 'Votación cerrada' : 'Cierra ' + formatCloseDate(decision.closesAt) }}
               </span>
             </div>
 
@@ -582,6 +645,20 @@ onMounted(() => {
         <RouterLink class="primary-btn mt-6" :to="{ name: 'decision-create', params: { projectId } }">
           Registrar primera decisión
         </RouterLink>
+      </div>
+
+      <!-- ANALÍTICA -->
+      <div class="section-block mt-14">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow-mono">Analítica</p>
+            <h2 class="section-title-lg">Pulso del equipo</h2>
+          </div>
+        </div>
+        <div class="analytics-grid mt-5">
+          <TeamActivityChart :project-id="projectId" />
+          <DecisionChart :project-id="projectId" />
+        </div>
       </div>
     </section>
   </main>
@@ -715,9 +792,10 @@ onMounted(() => {
 .back-chip {
   display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 0.35rem 0.85rem;
+  padding: 0.35rem 0.85rem 0.35rem 0.7rem;
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--color-muted);
@@ -738,10 +816,28 @@ onMounted(() => {
   border-radius: 1.5rem;
   border: 1px solid rgba(123, 123, 255, 0.2);
   background:
-    radial-gradient(120% 140% at 0% 0%, rgba(123, 123, 255, 0.14), transparent 55%),
+    radial-gradient(circle at 88% 8%, rgba(123, 123, 255, 0.3), transparent 40%),
+    radial-gradient(circle at 4% 94%, rgba(47, 230, 200, 0.16), transparent 44%),
     linear-gradient(135deg, rgba(23, 26, 56, 0.94), rgba(8, 9, 26, 0.82));
   padding: 2.75rem;
   box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+/* Rejilla sutil de fondo del hero (textura premium). */
+.hero > * {
+  position: relative;
+  z-index: 1;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(circle at 80% 20%, black, transparent 70%);
 }
 .hero::before {
   content: '';
@@ -778,14 +874,31 @@ onMounted(() => {
   color: var(--color-faint);
 }
 .hero-role {
-  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   border-radius: 9999px;
-  border: 1px solid rgba(47, 230, 200, 0.3);
-  background: rgba(47, 230, 200, 0.08);
-  padding: 0.25rem 0.7rem;
-  font-size: 0.68rem;
+  border: 1px solid rgba(123, 123, 255, 0.3);
+  background: rgba(123, 123, 255, 0.08);
+  padding: 0.28rem 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  color: var(--color-teal);
+  color: var(--color-iris);
+}
+.hero-role.tone-amber {
+  border-color: rgba(255, 180, 84, 0.36);
+  background: rgba(255, 180, 84, 0.1);
+  color: var(--color-amber);
+}
+.hero-role.tone-iris {
+  border-color: rgba(123, 123, 255, 0.32);
+  background: rgba(123, 123, 255, 0.08);
+  color: var(--color-iris);
+}
+.hero-role.tone-muted {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-faint);
 }
 .hero-title {
   margin-top: 1rem;
@@ -875,13 +988,27 @@ onMounted(() => {
 }
 
 /* ── Núcleo de memoria (orbita) ── */
-.hero-orbit {
+.hero-orbit-wrap {
   position: relative;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  flex-shrink: 0;
+}
+.orbit-caption {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}
+.hero-orbit {
+  position: relative;
   display: grid;
   width: 12rem;
   height: 12rem;
-  flex-shrink: 0;
   place-items: center;
 }
 .orbit-ring {
@@ -926,32 +1053,26 @@ onMounted(() => {
   animation: spin 8s linear infinite;
 }
 .orbit-core {
-  display: grid;
-  place-items: center;
-  width: 5rem;
-  height: 5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.6rem;
+  height: 5.6rem;
   border-radius: 9999px;
   background: radial-gradient(circle, rgba(23, 26, 56, 0.95), rgba(8, 9, 26, 0.95));
   border: 1px solid rgba(123, 123, 255, 0.3);
   box-shadow: 0 0 40px rgba(123, 123, 255, 0.25), inset 0 0 20px rgba(123, 123, 255, 0.1);
 }
+/* Solo el número, grande y centrado dentro del círculo. */
 .orbit-core strong {
   font-family: var(--font-display);
-  font-size: 1.9rem;
+  font-size: 2.5rem;
   font-weight: 900;
   line-height: 1;
   background: linear-gradient(120deg, var(--color-iris), var(--color-teal));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-}
-.orbit-core small {
-  margin-top: 0.15rem;
-  font-family: var(--font-mono);
-  font-size: 0.52rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--color-faint);
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
@@ -998,9 +1119,9 @@ onMounted(() => {
   border-radius: 0.65rem;
   font-size: 1.1rem;
 }
-.stat-icon.icon-iris { background: rgba(123, 123, 255, 0.14); }
-.stat-icon.icon-teal { background: rgba(47, 230, 200, 0.14); }
-.stat-icon.icon-amber { background: rgba(255, 180, 84, 0.14); }
+.stat-icon.icon-iris { background: rgba(123, 123, 255, 0.14); color: var(--color-iris); }
+.stat-icon.icon-teal { background: rgba(47, 230, 200, 0.14); color: var(--color-teal); }
+.stat-icon.icon-amber { background: rgba(255, 180, 84, 0.14); color: var(--color-amber); }
 .stat-label {
   font-size: 0.8rem;
   font-weight: 700;
@@ -1055,6 +1176,55 @@ onMounted(() => {
 .timeline-tools {
   display: flex;
   gap: 0.5rem;
+}
+.memory-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.view-toggle {
+  display: inline-flex;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 9, 26, 0.5);
+}
+.view-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 0.55rem;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-muted);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.view-toggle button:hover {
+  color: var(--color-text);
+}
+.view-toggle button.active {
+  background: linear-gradient(135deg, var(--color-iris), #6fdfff);
+  color: #08091a;
+  box-shadow: 0 6px 16px rgba(123, 123, 255, 0.3);
+}
+.analytics-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 900px) {
+  .analytics-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+@media (max-width: 420px) {
+  .hide-xs {
+    display: none;
+  }
 }
 .search-box {
   display: flex;
@@ -1405,7 +1575,7 @@ onMounted(() => {
   place-items: center;
   border-radius: 0.8rem;
   background: rgba(123, 123, 255, 0.14);
-  font-size: 1.2rem;
+  color: var(--color-iris);
 }
 .drawer-summary {
   margin-top: 1rem;
@@ -1523,7 +1693,7 @@ onMounted(() => {
     grid-template-columns: 1fr;
     padding: 1.75rem;
   }
-  .hero-orbit {
+  .hero-orbit-wrap {
     display: none;
   }
   .stats-grid {
@@ -1535,7 +1705,8 @@ onMounted(() => {
 }
 @media (max-width: 640px) {
   .crumb-sep,
-  .crumb-project {
+  .crumb-project,
+  .hide-sm {
     display: none;
   }
   .timeline-tools {
