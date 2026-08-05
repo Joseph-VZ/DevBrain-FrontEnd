@@ -52,33 +52,32 @@ async function handleLogin() {
 
     <section class="relative mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl items-center gap-10 lg:grid-cols-[1fr_430px]">
       <div class="hidden lg:block">
-        <RouterLink to="/" class="inline-flex items-center gap-2.5">
+        <RouterLink
+          to="/"
+          class="logo-entry inline-flex items-center gap-2.5"
+        >
           <span class="logo-node"></span>
           <span class="font-display text-xl font-bold">DevBrain</span>
         </RouterLink>
 
-        <p class="mt-16 font-mono text-xs uppercase tracking-[0.22em] text-iris">Acceso seguro</p>
-        <h1 class="mt-5 max-w-2xl font-display text-6xl font-bold leading-[0.98]">
-          Regresa a la memoria viva de tu proyecto.
-        </h1>
-        <p class="mt-6 max-w-lg text-lg leading-relaxed text-muted">
-          Consulta tus proyectos, crea nuevos espacios y conserva el contexto tecnico donde realmente se necesita.
+        <p
+          class="eyebrow-entry mt-16 font-mono text-xs uppercase tracking-[0.22em] text-iris"
+        >
+          Acceso seguro
         </p>
 
-        <div class="mt-10 grid max-w-xl grid-cols-3 gap-3">
-          <div class="metric-card">
-            <strong>JWT</strong>
-            <span>Sesion protegida</span>
-          </div>
-          <div class="metric-card">
-            <strong>API</strong>
-            <span>Backend conectado</span>
-          </div>
-          <div class="metric-card">
-            <strong>DB</strong>
-            <span>Supabase activo</span>
-          </div>
-        </div>
+        <h1
+          class="title-entry mt-5 max-w-2xl font-display text-6xl font-bold leading-[0.98]"
+        >
+          Regresa a la memoria viva de tu proyecto.
+        </h1>
+
+        <p
+          class="description-entry mt-6 max-w-lg text-lg leading-relaxed text-muted"
+        >
+          Consulta tus proyectos, crea nuevos espacios y conserva el contexto técnico
+          donde realmente se necesita.
+        </p>
       </div>
 
       <article class="auth-card">
@@ -88,7 +87,7 @@ async function handleLogin() {
         </RouterLink>
 
         <p class="font-mono text-xs uppercase tracking-[0.2em] text-iris">Bienvenido</p>
-        <h2 class="mt-3 font-display text-4xl font-bold">Iniciar sesion</h2>
+        <h2 class="mt-3 font-display text-4xl font-bold">Iniciar sesión</h2>
         <p class="mt-3 text-sm leading-relaxed text-muted">Entra para ver tus proyectos y seguir construyendo la memoria del equipo.</p>
 
         <form class="mt-8 space-y-5" @submit.prevent="handleLogin">
@@ -104,14 +103,14 @@ async function handleLogin() {
           </label>
 
           <label class="block">
-            <span class="field-label">Contrasena</span>
+            <span class="field-label">Contraseña</span>
             <span class="relative mt-2 block">
               <input
                 v-model="password"
                 class="field-input pr-24"
                 :type="passwordType"
                 autocomplete="current-password"
-                placeholder="Tu contrasena"
+                placeholder="Tu contraseña"
               />
               <button class="show-btn" type="button" @click="showPassword = !showPassword">
                 {{ showPassword ? 'Ocultar' : 'Ver' }}
@@ -128,7 +127,7 @@ async function handleLogin() {
         </form>
 
         <p class="mt-7 text-center text-sm text-muted">
-          No tienes cuenta?
+          ¿No tienes cuenta?
           <RouterLink class="font-semibold text-iris hover:text-text" to="/register">Crear cuenta</RouterLink>
         </p>
       </article>
@@ -259,5 +258,42 @@ async function handleLogin() {
   border: 1px solid rgba(255, 110, 138, 0.28);
   background: rgba(255, 110, 138, 0.1);
   color: var(--color-rose);
+}
+
+.logo-entry {
+  animation: fade-up 0.6s ease-out both;
+}
+
+.eyebrow-entry {
+  animation: fade-up 0.7s ease-out 0.1s both;
+}
+
+.title-entry {
+  animation: fade-up 0.8s ease-out 0.2s both;
+}
+
+.description-entry {
+  animation: fade-up 0.8s ease-out 0.35s both;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-entry,
+  .eyebrow-entry,
+  .title-entry,
+  .description-entry {
+    animation: none;
+  }
 }
 </style>
