@@ -8,6 +8,7 @@ import {
   History,
   Hourglass,
   FileWarning,
+  FileQuestion,
   RotateCw,
   ShieldCheck,
   ArrowLeft,
@@ -27,6 +28,7 @@ const TYPE_META = {
   obsolescencia: { label: 'Obsolescencia', icon: History, tone: 'amber' },
   estancada: { label: 'Estancada', icon: Hourglass, tone: 'iris' },
   hueco: { label: 'Hueco', icon: FileWarning, tone: 'teal' },
+  claridad: { label: 'Poco clara', icon: FileQuestion, tone: 'teal' },
 }
 function typeMeta(type) {
   return TYPE_META[type] || { label: type, icon: AlertTriangle, tone: 'iris' }
