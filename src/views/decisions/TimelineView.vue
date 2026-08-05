@@ -274,19 +274,46 @@ onMounted(loadTimeline)
         ← Volver a proyectos
       </button>
 
-      <div class="hero-panel mt-5">
-        <div>
-          <p class="font-mono text-xs uppercase tracking-[0.2em] text-iris">Timeline · Proyecto #{{ projectId }}</p>
-          <h1 class="mt-3 font-display text-4xl font-bold leading-tight sm:text-5xl">{{ projectName }}</h1>
-          <p class="mt-4 max-w-2xl text-muted">
-            El historial cronológico de decisiones de este proyecto. Lo más reciente primero.
-          </p>
-        </div>
+<div class="hero-panel mt-5">
+  <div>
+    <p class="font-mono text-xs uppercase tracking-[0.2em] text-iris">
+      Timeline · Proyecto #{{ projectId }}
+    </p>
 
-        <RouterLink class="primary-btn" :to="{ name: 'decision-create', params: { projectId } }">
-          Registrar decisión
-        </RouterLink>
-      </div>
+    <h1 class="mt-3 font-display text-4xl font-bold leading-tight sm:text-5xl">
+      {{ projectName }}
+    </h1>
+
+    <p class="mt-4 max-w-2xl text-muted">
+      El historial cronológico de decisiones de este proyecto.
+      Lo más reciente primero.
+    </p>
+  </div>
+
+  <div class="hero-actions">
+
+<RouterLink
+  class="primary-btn"
+  :to="{
+    name: 'project-kanban',
+    params: { projectId }
+  }"
+>
+  Tablero Kanban
+</RouterLink>
+
+<RouterLink
+  class="primary-btn"
+  :to="{
+    name: 'decision-create',
+    params: { projectId }
+  }"
+>
+  Registrar decisión
+</RouterLink>
+
+  </div>
+</div>
 
           <div class="mt-6 grid gap-4 sm:grid-cols-3">
       <div v-if="statsLoading" v-for="i in 3" :key="i" class="skeleton-card"></div>
@@ -774,5 +801,128 @@ onMounted(loadTimeline)
   display: block;
   font-family: var(--font-display);
   font-size: 1.7rem;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.kanban-btn {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+
+  padding: .9rem 1.2rem;
+
+  border-radius: 14px;
+
+  text-decoration: none;
+
+  border: 1px solid rgba(255,255,255,.08);
+
+  background:
+    linear-gradient(
+      145deg,
+      rgba(18,25,45,.95),
+      rgba(14,19,36,.95)
+    );
+
+  transition: .25s;
+}
+
+.kanban-btn:hover{
+  transform: translateY(-3px);
+
+  border-color: rgba(47,230,200,.35);
+
+  box-shadow:
+      0 15px 35px rgba(47,230,200,.12);
+}
+
+.kanban-icon{
+
+  width:44px;
+  height:44px;
+
+  display:grid;
+  place-items:center;
+
+  border-radius:12px;
+
+  background:
+      linear-gradient(
+          135deg,
+          var(--color-teal),
+          #6fdfff
+      );
+
+  color:#08101d;
+
+  font-size:22px;
+
+  font-weight:900;
+}
+
+.kanban-btn small{
+
+  display:block;
+
+  font-size:.62rem;
+
+  text-transform:uppercase;
+
+  letter-spacing:.15em;
+
+  color:var(--color-teal);
+
+  margin-bottom:3px;
+}
+
+.kanban-btn strong{
+
+  color:white;
+
+  font-size:.9rem;
+}
+
+@media (max-width:760px){
+
+.hero-actions{
+
+    width:100%;
+
+    flex-direction:column;
+
+}
+
+.hero-actions>a{
+
+    width:100%;
+
+    justify-content:center;
+
+}
+
+}
+
+.hero-actions{
+    display:flex;
+    gap:1rem;
+    align-items:center;
+}
+
+@media (max-width:720px){
+
+.hero-actions{
+    width:100%;
+    flex-direction:column;
+}
+
+.hero-actions .primary-btn{
+    width:100%;
+}
+
 }
 </style>
