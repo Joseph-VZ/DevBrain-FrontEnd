@@ -4,6 +4,18 @@ import { useRoute, useRouter } from 'vue-router'
 import { kanbanService } from '@/services/kanbanService'
 import { projectService } from '@/services/projectService'
 import draggable from 'vuedraggable'
+import {
+  ArrowLeft,
+  Plus,
+  GripVertical,
+  Pencil,
+  Clock,
+  AlertCircle,
+  RotateCw,
+  ListTodo,
+  CheckCircle2,
+  TrendingUp,
+} from 'lucide-vue-next'
 
 
 const route = useRoute()
@@ -408,15 +420,28 @@ onMounted(async () => {
     <div class="page-glow page-glow-two"></div>
     <div class="page-grid"></div>
 
+    <header class="cmd-header">
+      <nav class="mx-auto flex max-w-[1500px] items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <div class="flex min-w-0 items-center gap-3">
+          <RouterLink to="/dashboard" class="flex items-center gap-2.5">
+            <span class="logo-node"></span>
+            <span class="font-display text-lg font-bold">DevBrain</span>
+          </RouterLink>
+          <span class="crumb-sep">/</span>
+          <span class="crumb">Tablero Kanban</span>
+        </div>
+        <button
+          class="back-chip"
+          type="button"
+          @click="router.push({ name: 'project-timeline', params: { projectId } })"
+        >
+          <ArrowLeft :size="14" :stroke-width="2.2" />
+          <span class="hide-sm">Volver al proyecto</span>
+        </button>
+      </nav>
+    </header>
+
     <section class="relative mx-auto max-w-[1500px] px-5 py-8 sm:px-8">
-      <button
-        type="button"
-        class="back-button"
-        @click="router.back()"
-      >
-        <span>←</span>
-        Regresar al proyecto
-      </button>
 
       <header class="hero-panel">
         <div>
@@ -439,7 +464,7 @@ onMounted(async () => {
           :disabled="isLoading || !board"
           @click="openTaskModal()"
         >
-          <span class="new-task-icon">+</span>
+          <span class="new-task-icon"><Plus :size="18" :stroke-width="2.6" /></span>
 
           <span>
             <small>Agregar al tablero</small>
@@ -453,13 +478,13 @@ onMounted(async () => {
         class="metrics-grid"
       >
         <article class="metric-card">
-          <span class="metric-label">Tareas totales</span>
+          <span class="metric-label"><ListTodo :size="14" :stroke-width="2" /> Tareas totales</span>
           <strong>{{ totalTasks }}</strong>
           <p>Registradas en el tablero</p>
         </article>
 
         <article class="metric-card">
-          <span class="metric-label">Completadas</span>
+          <span class="metric-label"><CheckCircle2 :size="14" :stroke-width="2" /> Completadas</span>
           <strong>{{ completedTasks }}</strong>
           <p>Tareas finalizadas</p>
         </article>
@@ -467,7 +492,7 @@ onMounted(async () => {
         <article class="metric-card progress-card">
           <div class="metric-heading">
             <div>
-              <span class="metric-label">Progreso</span>
+              <span class="metric-label"><TrendingUp :size="14" :stroke-width="2" /> Progreso</span>
               <strong>{{ progressPercentage }}%</strong>
             </div>
 
@@ -500,7 +525,7 @@ onMounted(async () => {
         v-else-if="errorMessage"
         class="error-state"
       >
-        <span>!</span>
+        <AlertCircle :size="24" :stroke-width="2" />
 
         <div>
           <strong>No se pudo cargar el tablero</strong>
@@ -511,6 +536,7 @@ onMounted(async () => {
           type="button"
           @click="loadBoard"
         >
+          <RotateCw :size="15" :stroke-width="2.2" />
           Reintentar
         </button>
       </section>
@@ -573,7 +599,7 @@ onMounted(async () => {
                 title="Crear tarea en esta columna"
                 @click="openTaskModal(column.id)"
               >
-                +
+                <Plus :size="16" :stroke-width="2.6" />
               </button>
             </header>
 
@@ -622,7 +648,7 @@ onMounted(async () => {
             aria-label="Arrastrar tarea"
             @click.stop
           >
-            ⋮⋮
+            <GripVertical :size="15" :stroke-width="2" />
           </button>
 
           <button
@@ -631,7 +657,7 @@ onMounted(async () => {
             title="Editar tarea"
             @click.stop="openEditTaskModal(task)"
           >
-            ···
+            <Pencil :size="13" :stroke-width="2" />
           </button>
         </div>
       </div>
@@ -658,7 +684,7 @@ onMounted(async () => {
           v-if="task.dueDate"
           class="task-meta"
         >
-          <span>◷</span>
+          <Clock :size="12" :stroke-width="2" />
           {{ formatDueDate(task.dueDate) }}
         </div>
 
@@ -691,7 +717,7 @@ onMounted(async () => {
       type="button"
       @click="openTaskModal(column.id)"
     >
-      <span class="empty-column-icon">+</span>
+      <span class="empty-column-icon"><Plus :size="18" :stroke-width="2.6" /></span>
 
       <strong>No hay tareas</strong>
 
@@ -1892,6 +1918,84 @@ onMounted(async () => {
   border-radius: 9999px;
   background: var(--color-iris);
   box-shadow: 0 0 8px var(--color-iris);
+}
+
+/* ══════════════ Header glass (estilo premium) ══════════════ */
+.cmd-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 9, 26, 0.72);
+  backdrop-filter: blur(18px);
+}
+.logo-node {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--color-iris);
+  box-shadow: 0 0 12px var(--color-iris), inset 0 0 0 3px var(--color-void);
+}
+.crumb-sep {
+  color: var(--color-faint);
+  opacity: 0.5;
+}
+.crumb {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+.back-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.4rem 0.85rem 0.4rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-muted);
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.back-chip:hover {
+  transform: translateX(-3px);
+  border-color: rgba(123, 123, 255, 0.4);
+  color: var(--color-text);
+}
+
+/* Alineación de los iconos lucide dentro de labels y botones */
+.metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.task-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.error-state button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.cmd-header svg,
+.metric-label svg,
+.task-meta svg,
+.new-task-icon svg,
+.column-add-button svg,
+.task-drag-handle svg,
+.task-menu-button svg,
+.empty-column-icon svg,
+.error-state svg {
+  display: block;
+}
+@media (max-width: 640px) {
+  .crumb-sep,
+  .crumb,
+  .hide-sm {
+    display: none;
+  }
 }
 
 .task-description {
