@@ -2,6 +2,13 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { authService } from '@/services/authService'
+import {
+  PASSWORD_MIN_LENGTH,
+  checkPassword,
+  getPasswordError,
+  getPasswordStrength,
+  isEmailValid,
+} from '@/utils/passwordPolicy'
 
 const router = useRouter()
 
@@ -14,16 +21,29 @@ const showPassword = ref(false)
 
 const passwordType = computed(() => (showPassword.value ? 'text' : 'password'))
 
+// La lista de requisitos solo aparece cuando el usuario empieza a escribir,
+// para no recibirlo con una pared de reglas en rojo.
+const passwordChecks = computed(() => checkPassword(password.value))
+const passwordStrength = computed(() => getPasswordStrength(password.value))
+const showPasswordHints = computed(() => password.value.length > 0)
+
 async function handleRegister() {
   errorMessage.value = ''
 
   if (!name.value.trim() || !email.value.trim() || !password.value) {
-    errorMessage.value = 'Completa nombre, correo y contrasena.'
+    errorMessage.value = 'Completa nombre, correo y contraseña.'
     return
   }
 
-  if (password.value.length < 6) {
-    errorMessage.value = 'La contrasena debe tener al menos 6 caracteres.'
+  if (!isEmailValid(email.value)) {
+    errorMessage.value = 'El correo no tiene un formato válido.'
+    return
+  }
+
+  const passwordError = getPasswordError(password.value)
+
+  if (passwordError) {
+    errorMessage.value = passwordError
     return
   }
 
@@ -87,12 +107,34 @@ async function handleRegister() {
                 class="field-input pr-24"
                 :type="passwordType"
                 autocomplete="new-password"
-                placeholder="Minimo 6 caracteres"
+                :placeholder="`Mínimo ${PASSWORD_MIN_LENGTH} caracteres`"
+                aria-describedby="password-requisitos"
               />
               <button class="show-btn" type="button" @click="showPassword = !showPassword">
                 {{ showPassword ? 'Ocultar' : 'Ver' }}
               </button>
             </span>
+
+            <div v-if="showPasswordHints" class="mt-3">
+              <div class="strength-track" role="presentation">
+                <span
+                  class="strength-fill"
+                  :class="`strength-${passwordStrength.tone}`"
+                  :style="{ width: `${(passwordStrength.score / passwordChecks.length) * 100}%` }"
+                ></span>
+              </div>
+
+              <p class="strength-label" :class="`text-${passwordStrength.tone}`">
+                {{ passwordStrength.label }}
+              </p>
+
+              <ul id="password-requisitos" class="req-list" aria-live="polite">
+                <li v-for="check in passwordChecks" :key="check.id" :class="{ 'req-ok': check.ok }">
+                  <span class="req-icon" aria-hidden="true">{{ check.ok ? '✓' : '○' }}</span>
+                  {{ check.label }}
+                </li>
+              </ul>
+            </div>
           </label>
 
           <p v-if="errorMessage" class="alert-error">{{ errorMessage }}</p>
@@ -237,6 +279,66 @@ async function handleRegister() {
 .primary-btn:disabled {
   cursor: not-allowed;
   opacity: 0.65;
+}
+.strength-track {
+  height: 4px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.09);
+}
+.strength-fill {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.22s ease, background-color 0.22s ease;
+}
+.strength-weak {
+  background: var(--color-rose);
+}
+.strength-medium {
+  background: var(--color-amber);
+}
+.strength-strong {
+  background: var(--color-teal);
+}
+.strength-label {
+  margin-top: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.text-weak {
+  color: var(--color-rose);
+}
+.text-medium {
+  color: var(--color-amber);
+}
+.text-strong {
+  color: var(--color-teal);
+}
+.req-list {
+  margin-top: 0.6rem;
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--color-faint);
+}
+.req-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: color 0.18s ease;
+}
+.req-list .req-ok {
+  color: var(--color-teal);
+}
+.req-icon {
+  width: 0.9rem;
+  text-align: center;
+  font-weight: 700;
 }
 .alert-error {
   border-radius: 0.75rem;
