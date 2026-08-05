@@ -11,7 +11,13 @@ const authStore = useAuthStore()
 const email = ref('')
 const password = ref('')
 const errorMessage = ref('')
-const successMessage = ref(route.query.registered ? 'Cuenta creada. Ahora inicia sesion.' : '')
+const successMessage = ref(
+  route.query.verified
+    ? '¡Tu cuenta fue verificada! Ya puedes iniciar sesion.'
+    : route.query.registered
+      ? 'Cuenta creada. Ahora inicia sesion.'
+      : '',
+)
 const isLoading = ref(false)
 const showPassword = ref(false)
 
@@ -37,7 +43,12 @@ async function handleLogin() {
     authStore.setSession(data)
     router.push(route.query.redirect || { name: 'dashboard' })
   } catch (error) {
-    errorMessage.value = error.response?.data?.error || 'Credenciales invalidas. Intenta de nuevo.'
+    if (error.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+      errorMessage.value =
+        'Tu correo aun no esta verificado. Revisa tu bandeja (y spam) y haz clic en el enlace de verificacion antes de iniciar sesion.'
+    } else {
+      errorMessage.value = error.response?.data?.error || 'Credenciales invalidas. Intenta de nuevo.'
+    }
   } finally {
     isLoading.value = false
   }

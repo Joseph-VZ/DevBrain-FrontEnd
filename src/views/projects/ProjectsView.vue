@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { projectService } from '@/services/projectService'
+import ConfirmModal from '@/components/common/ConfirmModal.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -11,6 +12,10 @@ const projects = ref([])
 const errorMessage = ref('')
 const isLoading = ref(true)
 const showProfile = ref(false)
+
+const showDeleteModal = ref(false)
+const projectToDelete = ref(null)
+const isDeleting = ref(false)
 
 const userInitials = computed(() => {
   const name = authStore.user?.name || authStore.user?.email || 'U'
@@ -42,6 +47,33 @@ async function loadProjects() {
 function logout() {
   authStore.logout()
   router.push({ name: 'login' })
+}
+function handleDelete(project) {
+  projectToDelete.value = project
+  showDeleteModal.value = true
+}
+
+async function confirmDelete() {
+  if (!projectToDelete.value) return
+
+  isDeleting.value = true
+
+  try {
+    await projectService.deleteProject(projectToDelete.value.id)
+
+    projects.value = projects.value.filter(
+      project => project.id !== projectToDelete.value.id
+    )
+
+    showDeleteModal.value = false
+    projectToDelete.value = null
+  } catch (error) {
+    errorMessage.value =
+      error.response?.data?.error ||
+      'No se pudo eliminar el proyecto.'
+  } finally {
+    isDeleting.value = false
+  }
 }
 
 onMounted(loadProjects)
@@ -155,31 +187,53 @@ onMounted(loadProjects)
             <span class="project-icon">{{ String(project.name || 'P').slice(0, 1).toUpperCase() }}</span>
             <span class="project-chip">Activo</span>
           </div>
+        
 
           <h3 class="mt-5 font-display text-2xl font-semibold">{{ project.name }}</h3>
           <p class="mt-3 min-h-16 text-sm leading-relaxed text-muted">
             {{ project.description || 'Sin descripcion. Agrega contexto para que este proyecto sea mas facil de entender.' }}
           </p>
 
-          <div class="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
-            <span class="font-mono text-xs uppercase tracking-[0.14em] text-faint">
-              ID #{{ project.id }}
-            </span>
-          <div class="flex gap-3">
+<div class="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
+  <span class="font-mono text-xs uppercase tracking-[0.14em] text-faint">
+    ID #{{ project.id }}
+  </span>
 
+  <div class="flex gap-3">
     <RouterLink
-    class="text-sm font-semibold text-teal hover:underline"
-    :to="{
-    name: 'project-ai',
-    params: { projectId: project.id }}"
-    @click.stop
-    >🤖 Consultar IA
+      class="text-sm font-semibold text-teal hover:underline"
+      :to="{
+        name: 'project-ai',
+        params: { projectId: project.id },
+      }"
+      @click.stop
+    >
+      Consultar IA
     </RouterLink>
 
-  </div>
+    <RouterLink
+      v-if="project.role === 'administrador'"
+      class="text-sm font-semibold text-amber-300 hover:underline"
+      :to="{
+        name: 'project-edit',
+        params: { projectId: project.id },
+      }"
+      @click.stop
+    >
+       Editar
+    </RouterLink>
 
+    <button
+      v-if="project.role === 'administrador'"
+      class="text-sm font-semibold text-rose hover:underline"
+      type="button"
+      @click.stop="handleDelete(project)"
+    >
+      Eliminar
+    </button>
+  </div>
 </div>
-        </article>
+</article>
       </div>
 
       <div v-else class="empty-state mt-8">
@@ -192,7 +246,23 @@ onMounted(loadProjects)
       </div>
     </section>
   </main>
+
+  <ConfirmModal
+  :open="showDeleteModal"
+  title="Eliminar proyecto"
+  :message="`¿Seguro que deseas eliminar el proyecto '${projectToDelete?.name ?? ''}'? Esta acción no se puede deshacer.`"
+  confirm-text="Eliminar"
+  cancel-text="Cancelar"
+  :is-loading="isDeleting"
+  @confirm="confirmDelete"
+  @cancel="
+    showDeleteModal = false;
+    projectToDelete = null;
+  "
+/>
 </template>
+
+
 
 <style scoped>
 .dashboard-bg {

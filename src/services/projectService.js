@@ -12,7 +12,13 @@ export const projectService = {
   getProject(projectId) {
     return api.get(`/projects/${projectId}`)
   },
+  updateProject(projectId, project) {
+    return api.put(`/projects/${projectId}`, project)
+  },
 
+  deleteProject(projectId) {
+    return api.delete(`/projects/${projectId}`)
+  },
   getMembers(projectId) {
     return api.get(`/projects/${projectId}/members`)
   },

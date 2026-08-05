@@ -36,7 +36,12 @@ async function handleRegister() {
       password: password.value,
     })
 
-    router.push({ name: 'login', query: { registered: 'true' } })
+    router.push({
+      name: 'check-email',
+      query: {
+        email: email.value.trim(),
+      },
+    })
   } catch (error) {
     errorMessage.value = error.response?.data?.error || 'No se pudo crear la cuenta.'
   } finally {
