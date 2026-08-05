@@ -23,6 +23,10 @@ export const projectService = {
     return api.get(`/projects/${projectId}/members`)
   },
 
+  removeMember(projectId, userId) {
+    return api.delete(`/projects/${projectId}/members/${userId}`)
+  },
+
   getInvitations(projectId) {
     return api.get(`/projects/${projectId}/invitations`)
   },

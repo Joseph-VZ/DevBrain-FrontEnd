@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { decisionService } from '@/services/decisionService'
 
@@ -28,6 +28,12 @@ const isPosting = ref(false)
 const hasVoted = computed(() => Boolean(myVote.value))
 const totalVotes = computed(() => counts.value.approve + counts.value.reject)
 
+// Nuevos campos: cierre de votación, consecuencias y linaje de decisiones.
+const votingClosed = computed(() => Boolean(decision.value?.votingClosed))
+const consequences = computed(() => decision.value?.consequences || '')
+const supersededBy = computed(() => decision.value?.supersededBy || null)
+const supersedes = computed(() => decision.value?.supersedes || null)
+
 function pct(value) {
   return totalVotes.value ? Math.round((value / totalVotes.value) * 100) : 0
 }
@@ -43,6 +49,12 @@ const dateFormatter = new Intl.DateTimeFormat('es-MX', {
 const formattedDate = computed(() => {
   if (!decision.value?.createdAt) return ''
   const date = new Date(decision.value.createdAt)
+  return Number.isNaN(date.getTime()) ? '' : dateFormatter.format(date)
+})
+
+const closesAtFormatted = computed(() => {
+  if (!decision.value?.closesAt) return ''
+  const date = new Date(decision.value.closesAt)
   return Number.isNaN(date.getTime()) ? '' : dateFormatter.format(date)
 })
 
@@ -109,7 +121,7 @@ async function loadDecision() {
 }
 
 async function submitVote(vote) {
-  if (hasVoted.value || isVoting.value) return
+  if (hasVoted.value || isVoting.value || votingClosed.value) return
 
   isVoting.value = true
   errorMessage.value = ''
@@ -133,6 +145,12 @@ async function submitVote(vote) {
 }
 
 onMounted(loadDecision)
+
+// Al navegar entre decisiones del linaje (mismo componente, distinto id),
+// recargamos el detalle.
+watch(decisionId, () => {
+  loadDecision()
+})
 </script>
 
 <template>
@@ -162,6 +180,28 @@ onMounted(loadDecision)
         <h1 class="mt-3 font-display text-4xl font-bold leading-tight sm:text-5xl">{{ decision.title }}</h1>
         <p v-if="formattedDate" class="mt-3 font-mono text-sm text-faint">{{ formattedDate }}</p>
 
+        <!-- Linaje de decisiones -->
+        <RouterLink
+          v-if="supersededBy"
+          class="lineage-banner obsolete mt-5"
+          :to="{ name: 'decision-detail', params: { projectId, decisionId: supersededBy.id } }"
+        >
+          <span class="lineage-icon">⚠</span>
+          <span>
+            Esta decisión fue <strong>reemplazada</strong> por
+            <strong>{{ supersededBy.title }}</strong> (#{{ supersededBy.id }}). Ya no es vigente — abrir la decisión actual →
+          </span>
+        </RouterLink>
+
+        <RouterLink
+          v-if="supersedes"
+          class="lineage-banner supersedes mt-4"
+          :to="{ name: 'decision-detail', params: { projectId, decisionId: supersedes.id } }"
+        >
+          <span class="lineage-icon">↔</span>
+          <span>Reemplaza a <strong>{{ supersedes.title }}</strong> (#{{ supersedes.id }}) — ver la decisión anterior →</span>
+        </RouterLink>
+
         <article class="panel mt-8">
           <h2 class="section-title">Descripción</h2>
           <p class="mt-3 whitespace-pre-line leading-relaxed text-muted">{{ decision.description }}</p>
@@ -177,10 +217,24 @@ onMounted(loadDecision)
           </ul>
         </article>
 
+        <article v-if="consequences" class="panel mt-5 consequences-panel">
+          <h2 class="section-title">⚖️ Consecuencias / trade-offs aceptados</h2>
+          <p class="mt-3 whitespace-pre-line leading-relaxed text-muted">{{ consequences }}</p>
+        </article>
+
         <article class="panel mt-5">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-3">
             <h2 class="section-title">Votación</h2>
-            <span class="font-mono text-xs text-faint">{{ totalVotes }} {{ totalVotes === 1 ? 'voto' : 'votos' }}</span>
+            <div class="flex items-center gap-2">
+              <span
+                v-if="closesAtFormatted"
+                class="close-chip"
+                :class="votingClosed ? 'closed' : 'open'"
+              >
+                {{ votingClosed ? '🔒 Cerrada' : '⏳ Cierra ' + closesAtFormatted }}
+              </span>
+              <span class="font-mono text-xs text-faint">{{ totalVotes }} {{ totalVotes === 1 ? 'voto' : 'votos' }}</span>
+            </div>
           </div>
 
           <div class="mt-5 grid gap-3 sm:grid-cols-2">
@@ -188,7 +242,7 @@ onMounted(loadDecision)
               class="vote-btn vote-approve"
               :class="{ 'is-selected': myVote === 'approve' }"
               type="button"
-              :disabled="hasVoted || isVoting"
+              :disabled="hasVoted || isVoting || votingClosed"
               @click="submitVote('approve')"
             >
               <span class="vote-icon">▲</span>
@@ -200,7 +254,7 @@ onMounted(loadDecision)
               class="vote-btn vote-reject"
               :class="{ 'is-selected': myVote === 'reject' }"
               type="button"
-              :disabled="hasVoted || isVoting"
+              :disabled="hasVoted || isVoting || votingClosed"
               @click="submitVote('reject')"
             >
               <span class="vote-icon">▼</span>
@@ -220,6 +274,9 @@ onMounted(loadDecision)
 
           <p v-if="feedback" class="alert-ok mt-4">{{ feedback }}</p>
           <p v-if="errorMessage" class="alert-error mt-4">{{ errorMessage }}</p>
+          <p v-else-if="votingClosed" class="mt-4 text-sm text-muted">
+            🔒 La votación de esta decisión ya cerró. El resultado quedó registrado en la memoria del proyecto.
+          </p>
           <p v-else-if="hasVoted" class="mt-4 text-sm text-muted">
             Ya emitiste tu voto en esta decisión. Los botones quedaron deshabilitados.
           </p>
@@ -400,6 +457,67 @@ onMounted(loadDecision)
   background: rgba(47, 230, 200, 0.1);
   padding: 0.85rem 1rem;
   color: var(--color-teal);
+}
+
+/* ── Linaje de decisiones ── */
+.lineage-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  border-radius: 0.8rem;
+  padding: 0.85rem 1rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.lineage-banner:hover {
+  transform: translateX(3px);
+}
+.lineage-icon {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+.lineage-banner.obsolete {
+  border: 1px solid rgba(255, 110, 138, 0.32);
+  background: rgba(255, 110, 138, 0.1);
+  color: var(--color-rose);
+}
+.lineage-banner.obsolete strong {
+  color: #ffd0da;
+}
+.lineage-banner.supersedes {
+  border: 1px solid rgba(123, 123, 255, 0.3);
+  background: rgba(123, 123, 255, 0.08);
+  color: var(--color-iris);
+}
+.lineage-banner.supersedes strong {
+  color: #c8c8ff;
+}
+
+/* ── Panel de consecuencias ── */
+.consequences-panel {
+  border-color: rgba(255, 180, 84, 0.24);
+  background: rgba(255, 180, 84, 0.05);
+}
+
+/* ── Chip de cierre de votación ── */
+.close-chip {
+  flex-shrink: 0;
+  border-radius: 9999px;
+  padding: 0.25rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.close-chip.open {
+  border: 1px solid rgba(47, 230, 200, 0.3);
+  background: rgba(47, 230, 200, 0.08);
+  color: var(--color-teal);
+}
+.close-chip.closed {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-faint);
 }
 .comment {
   border-radius: 0.7rem;
