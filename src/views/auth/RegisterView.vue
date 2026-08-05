@@ -66,7 +66,7 @@ async function handleRegister() {
 
         <p class="font-mono text-xs uppercase tracking-[0.2em] text-teal">Nuevo usuario</p>
         <h1 class="mt-3 font-display text-4xl font-bold">Crear cuenta</h1>
-        <p class="mt-3 text-sm leading-relaxed text-muted">Abre tu espacio y empieza a construir proyectos con memoria tecnica.</p>
+        <p class="mt-3 text-sm leading-relaxed text-muted">Abre tu espacio y empieza a construir proyectos con memoria técnica.</p>
 
         <form class="mt-8 space-y-5" @submit.prevent="handleRegister">
           <label class="block">
@@ -80,7 +80,7 @@ async function handleRegister() {
           </label>
 
           <label class="block">
-            <span class="field-label">Contrasena</span>
+            <span class="field-label">Contraseña</span>
             <span class="relative mt-2 block">
               <input
                 v-model="password"
@@ -103,8 +103,8 @@ async function handleRegister() {
         </form>
 
         <p class="mt-7 text-center text-sm text-muted">
-          Ya tienes cuenta?
-          <RouterLink class="font-semibold text-iris hover:text-text" to="/login">Inicia sesion</RouterLink>
+          ¿Ya tienes cuenta?
+          <RouterLink class="font-semibold text-iris hover:text-text" to="/login">Inicia sesión</RouterLink>
         </p>
       </article>
 
@@ -114,24 +114,24 @@ async function handleRegister() {
           Tu equipo necesita recordar mas que tareas.
         </h2>
         <p class="mt-6 max-w-lg text-lg leading-relaxed text-muted">
-          Crea tu usuario, entra al dashboard y organiza tus proyectos como espacios donde cada decision tiene contexto.
+          Crea tu usuario, entra al dashboard y organiza tus proyectos como espacios donde cada decisión tiene contexto.
         </p>
 
         <div class="timeline mt-10">
           <div>
             <span>01</span>
             <strong>Crea tu cuenta</strong>
-            <p>Nombre, correo y contrasena segura.</p>
+            <p>Nombre, correo y contraseña segura.</p>
           </div>
           <div>
             <span>02</span>
-            <strong>Inicia sesion</strong>
-            <p>El token queda guardado en tu sesion local.</p>
+            <strong>Inicia sesión</strong>
+            <p>El token queda guardado en tu sesión local.</p>
           </div>
           <div>
             <span>03</span>
             <strong>Crea proyectos</strong>
-            <p>Empieza a alimentar la memoria tecnica.</p>
+            <p>Empieza a alimentar la memoria técnica.</p>
           </div>
         </div>
       </div>
