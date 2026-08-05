@@ -25,6 +25,7 @@ import {
   Network,
   List,
   KanbanSquare,
+  Radar,
 } from 'lucide-vue-next'
 import TeamActivityChart from '@/components/TeamActivityChart.vue'
 import DecisionChart from '@/components/DecisionChart.vue'
@@ -474,6 +475,11 @@ onMounted(() => {
                 {{ members.length }} {{ members.length === 1 ? 'participante' : 'participantes' }}
               </span>
             </button>
+
+            <RouterLink class="hero-cta secondary" :to="{ name: 'project-radar', params: { projectId } }">
+              <Radar :size="18" :stroke-width="2.2" />
+              Radar IA
+            </RouterLink>
 
             <RouterLink class="hero-cta secondary" :to="{ name: 'project-kanban', params: { projectId } }">
               <KanbanSquare :size="18" :stroke-width="2.2" />

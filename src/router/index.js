@@ -84,6 +84,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/projects/:projectId/radar',
+      name: 'project-radar',
+      component: () => import('@/views/radar/RadarView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/invitations/accept',
       name: 'invitation-accept',
       component: () => import('@/views/invitations/AcceptInvitationView.vue'),
