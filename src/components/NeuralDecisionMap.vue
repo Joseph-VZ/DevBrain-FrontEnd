@@ -258,7 +258,7 @@ const legend = computed(() => Object.values(STATUS))
           {{ statusOf(hovered.decision).label }}
         </span>
         <p class="tip-title">{{ hovered.title }}</p>
-        <p class="tip-meta">#{{ hovered.id }} · {{ hovered.votes }} {{ hovered.votes === 1 ? 'voto' : 'votos' }} · abrir →</p>
+        <p class="tip-meta">{{ hovered.votes }} {{ hovered.votes === 1 ? 'voto' : 'votos' }} · abrir →</p>
       </div>
 
       <!-- Leyenda -->
