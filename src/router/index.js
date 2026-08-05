@@ -78,6 +78,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/projects/:projectId/kanban',
+      name: 'project-kanban',
+      component: () => import('@/views/kanban/KanbanView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/invitations/accept',
       name: 'invitation-accept',
       component: () => import('@/views/invitations/AcceptInvitationView.vue'),

@@ -24,6 +24,7 @@ import {
   Clock,
   Network,
   List,
+  KanbanSquare,
 } from 'lucide-vue-next'
 import TeamActivityChart from '@/components/TeamActivityChart.vue'
 import DecisionChart from '@/components/DecisionChart.vue'
@@ -473,6 +474,11 @@ onMounted(() => {
                 {{ members.length }} {{ members.length === 1 ? 'participante' : 'participantes' }}
               </span>
             </button>
+
+            <RouterLink class="hero-cta secondary" :to="{ name: 'project-kanban', params: { projectId } }">
+              <KanbanSquare :size="18" :stroke-width="2.2" />
+              Tablero Kanban
+            </RouterLink>
 
             <RouterLink class="hero-cta" :to="{ name: 'decision-create', params: { projectId } }">
               <Plus :size="18" :stroke-width="2.5" />
@@ -985,6 +991,17 @@ onMounted(() => {
 .hero-cta:hover {
   transform: translateY(-2px);
   box-shadow: 0 22px 48px rgba(123, 123, 255, 0.45);
+}
+.hero-cta.secondary {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--color-text);
+  box-shadow: none;
+}
+.hero-cta.secondary:hover {
+  border-color: rgba(123, 123, 255, 0.4);
+  background: rgba(123, 123, 255, 0.08);
+  box-shadow: none;
 }
 
 /* ── Núcleo de memoria (orbita) ── */
