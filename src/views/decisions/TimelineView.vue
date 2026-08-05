@@ -35,7 +35,24 @@ const stats = ref({ totalDecisions: 0, totalVotes: 0, activeMembers: 0 })
 const statsLoading = ref(true)
 
 const projectName = computed(() => project.value?.name || project.value?.nombre || 'Proyecto')
+const projectDescription = computed(
+  () => project.value?.description || 'El historial cronológico de decisiones de este proyecto. Lo más reciente primero.',
+)
 const isAdmin = computed(() => project.value?.role === 'administrador')
+
+// Stack de avatares del hero.
+const visibleMembers = computed(() => members.value.slice(0, 5))
+const extraMembers = computed(() => Math.max(0, members.value.length - visibleMembers.value.length))
+
+// Fecha de creación del proyecto para el encabezado.
+const projectCreated = computed(() => {
+  const value = project.value?.createdAt
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime())
+    ? ''
+    : new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }).format(date)
+})
 
 const roleLabels = {
   administrador: 'Administrador',
@@ -213,33 +230,40 @@ function goToDecision(decision) {
   })
 }
 
-onMounted(loadTimeline)
+onMounted(() => {
+  loadTimeline()
+  loadMembers()
+})
 </script>
 
 <template>
   <main class="min-h-screen bg-void text-text">
-    <div class="timeline-bg"></div>
+    <!-- Fondo aurora animado -->
+    <div class="aurora" aria-hidden="true">
+      <span class="aurora-blob blob-iris"></span>
+      <span class="aurora-blob blob-teal"></span>
+      <span class="aurora-blob blob-rose"></span>
+      <span class="aurora-grid"></span>
+    </div>
 
-    <header class="sticky top-0 z-20 border-b border-white/10 bg-void/78 backdrop-blur-xl">
-      <nav class="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <RouterLink to="/dashboard" class="flex items-center gap-2.5">
-          <span class="logo-node"></span>
-          <span class="font-display text-lg font-bold">DevBrain</span>
-        </RouterLink>
+    <header class="cmd-header">
+      <nav class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
+        <div class="flex min-w-0 items-center gap-3">
+          <RouterLink to="/dashboard" class="flex items-center gap-2.5">
+            <span class="logo-node"></span>
+            <span class="font-display text-lg font-bold">DevBrain</span>
+          </RouterLink>
+          <span class="crumb-sep">/</span>
+          <span class="crumb-project">{{ projectName }}</span>
+        </div>
 
         <div class="flex items-center gap-2.5">
-          <button
-            class="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold text-muted transition hover:border-white/25 hover:text-text"
-            type="button"
-            @click="openMembers"
-          >
-            Participantes
+          <button class="header-btn" type="button" @click="openMembers">
+            <span>Participantes</span>
+            <span class="btn-badge">{{ members.length }}</span>
           </button>
-          <RouterLink
-            class="rounded-lg border border-white/10 px-4 py-2 text-sm font-semibold text-muted transition hover:border-white/25 hover:text-text"
-            :to="{ name: 'decision-create', params: { projectId } }"
-          >
-            Nueva decisión
+          <RouterLink class="header-btn primary" :to="{ name: 'decision-create', params: { projectId } }">
+            ＋ Nueva decisión
           </RouterLink>
         </div>
       </nav>
@@ -364,51 +388,114 @@ onMounted(loadTimeline)
       @cancel="memberToRemove = null"
     />
 
-    <section class="relative mx-auto max-w-6xl px-6 py-8">
-      <button class="back-link" type="button" @click="router.push({ name: 'projects' })">
-        ← Volver a proyectos
-      </button>
+    <section class="relative mx-auto max-w-6xl px-6 pb-16 pt-8">
+      <RouterLink class="back-chip" :to="{ name: 'projects' }">← Proyectos</RouterLink>
 
-      <div class="hero-panel mt-5">
-        <div>
-          <p class="font-mono text-xs uppercase tracking-[0.2em] text-iris">Timeline · Proyecto #{{ projectId }}</p>
-          <h1 class="mt-3 font-display text-4xl font-bold leading-tight sm:text-5xl">{{ projectName }}</h1>
-          <p class="mt-4 max-w-2xl text-muted">
-            El historial cronológico de decisiones de este proyecto. Lo más reciente primero.
-          </p>
+      <!-- HERO -->
+      <div class="hero mt-4">
+        <div class="hero-content">
+          <div class="hero-eyebrow">
+            <span class="pill">Proyecto #{{ projectId }}</span>
+            <span v-if="projectCreated" class="hero-meta">creado el {{ projectCreated }}</span>
+            <span class="hero-role">{{ roleLabels[project?.role] || 'Miembro' }}</span>
+          </div>
+
+          <h1 class="hero-title">{{ projectName }}</h1>
+          <p class="hero-desc">{{ projectDescription }}</p>
+
+          <div class="hero-footer">
+            <button
+              class="avatar-stack"
+              type="button"
+              :title="`${members.length} participantes`"
+              @click="openMembers"
+            >
+              <span
+                v-for="member in visibleMembers"
+                :key="member.id"
+                class="stack-avatar"
+              >{{ initials(member.name, member.email) }}</span>
+              <span v-if="extraMembers" class="stack-avatar more">+{{ extraMembers }}</span>
+              <span v-if="!members.length" class="stack-avatar ghost">?</span>
+              <span class="stack-label">
+                {{ members.length }} {{ members.length === 1 ? 'participante' : 'participantes' }}
+              </span>
+            </button>
+
+            <RouterLink class="hero-cta" :to="{ name: 'decision-create', params: { projectId } }">
+              ＋ Registrar decisión
+            </RouterLink>
+          </div>
         </div>
 
-        <RouterLink class="primary-btn" :to="{ name: 'decision-create', params: { projectId } }">
-          Registrar decisión
-        </RouterLink>
+        <!-- Núcleo de memoria -->
+        <div class="hero-orbit" aria-hidden="true">
+          <span class="orbit-ring ring-1"></span>
+          <span class="orbit-ring ring-2"></span>
+          <span class="orbit-ring ring-3"></span>
+          <div class="orbit-core">
+            <strong>{{ statsLoading ? '·' : (stats.totalDecisiones ?? 0) }}</strong>
+            <small>decisiones</small>
+          </div>
+        </div>
       </div>
 
-          <div class="mt-6 grid gap-4 sm:grid-cols-3">
-      <div v-if="statsLoading" v-for="i in 3" :key="i" class="skeleton-card"></div>
-      <template v-else>
-        <article class="stat-card">
-          <span>Total Decisiones</span>
-          <strong>{{ stats.totalDecisiones }}</strong>
-        </article>
-        <article class="stat-card">
-          <span>Total Votos</span>
-          <strong>{{ stats.totalVotos }}</strong>
-        </article>
-        <article class="stat-card">
-          <span>Miembros Activos</span>
-          <strong>{{ stats.totalMiembros }}</strong>
-        </article>
-      </template>
-    </div>
+      <!-- STATS -->
+      <div class="stats-grid mt-6">
+        <template v-if="statsLoading">
+          <div v-for="i in 3" :key="i" class="skeleton-card stat-skeleton"></div>
+        </template>
+        <template v-else>
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="stat-icon icon-iris">🧠</span>
+              <span class="stat-label">Decisiones</span>
+            </div>
+            <strong class="stat-value">{{ stats.totalDecisiones }}</strong>
+            <span class="stat-hint">en la memoria del proyecto</span>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="stat-icon icon-teal">🗳️</span>
+              <span class="stat-label">Votos</span>
+            </div>
+            <strong class="stat-value">{{ stats.totalVotos }}</strong>
+            <span class="stat-hint">emitidos por el equipo</span>
+          </article>
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="stat-icon icon-amber">👥</span>
+              <span class="stat-label">Miembros</span>
+            </div>
+            <strong class="stat-value">{{ stats.totalMiembros }}</strong>
+            <span class="stat-hint">activos en el proyecto</span>
+          </article>
+        </template>
+      </div>
 
-      <TeamActivityChart :project-id="projectId" class="mt-6" />
-      <DecisionChart :project-id="projectId" />
-      
-      <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <h2 class="font-display text-2xl font-bold">
-          {{ decisions.length }} {{ decisions.length === 1 ? 'decisión' : 'decisiones' }}
-        </h2>
-        <div class="flex gap-2">
+      <!-- ANALÍTICA -->
+      <div class="section-block mt-10">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow-mono">Analítica</p>
+            <h2 class="section-title-lg">Pulso del equipo</h2>
+          </div>
+        </div>
+        <div class="mt-5 space-y-5">
+          <TeamActivityChart :project-id="projectId" />
+          <DecisionChart :project-id="projectId" />
+        </div>
+      </div>
+
+      <!-- DECISIONES -->
+      <div class="section-head decisions-head mt-10">
+        <div>
+          <p class="eyebrow-mono">Memoria</p>
+          <h2 class="section-title-lg">
+            {{ decisions.length }} {{ decisions.length === 1 ? 'decisión' : 'decisiones' }}
+          </h2>
+        </div>
+        <div class="timeline-tools">
           <div class="search-box">
             <span class="search-icon">⌕</span>
             <input
@@ -420,7 +507,7 @@ onMounted(loadTimeline)
               @search="loadTimeline"
             />
           </div>
-          <button class="refresh-btn" type="button" @click="loadTimeline">Buscar</button>
+          <button class="ghost-btn" type="button" @click="loadTimeline">Buscar</button>
         </div>
       </div>
 
@@ -501,13 +588,72 @@ onMounted(loadTimeline)
 </template>
 
 <style scoped>
-.timeline-bg {
+/* ══════════════ FONDO AURORA ══════════════ */
+.aurora {
   position: fixed;
   inset: 0;
+  z-index: 0;
+  overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 82% 4%, rgba(123, 123, 255, 0.2), transparent 32%),
-    radial-gradient(circle at 4% 40%, rgba(47, 230, 200, 0.1), transparent 28%);
+}
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.blob-iris {
+  top: -14rem;
+  right: -8rem;
+  width: 42rem;
+  height: 42rem;
+  background: radial-gradient(circle, rgba(123, 123, 255, 0.5), transparent 66%);
+  animation: drift-a 22s ease-in-out infinite;
+}
+.blob-teal {
+  bottom: -16rem;
+  left: -10rem;
+  width: 38rem;
+  height: 38rem;
+  background: radial-gradient(circle, rgba(47, 230, 200, 0.28), transparent 66%);
+  animation: drift-b 26s ease-in-out infinite;
+}
+.blob-rose {
+  top: 32%;
+  left: 42%;
+  width: 26rem;
+  height: 26rem;
+  background: radial-gradient(circle, rgba(255, 110, 138, 0.16), transparent 66%);
+  animation: drift-a 30s ease-in-out infinite reverse;
+}
+.aurora-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 54px 54px;
+  mask-image: radial-gradient(circle at 50% 30%, black, transparent 78%);
+}
+@keyframes drift-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-3rem, 2rem) scale(1.08); }
+}
+@keyframes drift-b {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(3rem, -2.5rem) scale(1.1); }
+}
+
+/* ══════════════ HEADER ══════════════ */
+.cmd-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 9, 26, 0.72);
+  backdrop-filter: blur(18px);
 }
 .logo-node {
   width: 12px;
@@ -516,25 +662,438 @@ onMounted(loadTimeline)
   background: var(--color-iris);
   box-shadow: 0 0 12px var(--color-iris), inset 0 0 0 3px var(--color-void);
 }
-.back-link {
+.crumb-sep {
+  color: var(--color-faint);
+  opacity: 0.5;
+}
+.crumb-project {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.header-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.5rem 0.9rem;
   font-size: 0.85rem;
   font-weight: 700;
   color: var(--color-muted);
-  transition: color 0.18s ease;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease, background 0.18s ease;
 }
-.back-link:hover {
+.header-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(123, 123, 255, 0.4);
   color: var(--color-text);
 }
-.hero-panel {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
+.header-btn.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--color-iris), #6fdfff);
+  color: #08091a;
+  font-weight: 900;
+  box-shadow: 0 10px 26px rgba(123, 123, 255, 0.28);
+}
+.btn-badge {
+  display: inline-grid;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  padding: 0 0.35rem;
+  border-radius: 9999px;
+  background: rgba(123, 123, 255, 0.18);
+  color: var(--color-iris);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+/* ══════════════ HERO ══════════════ */
+.back-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.35rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--color-muted);
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.back-chip:hover {
+  transform: translateX(-3px);
+  border-color: rgba(123, 123, 255, 0.4);
+  color: var(--color-text);
+}
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
   gap: 2rem;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid rgba(123, 123, 255, 0.2);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(123, 123, 255, 0.14), transparent 55%),
+    linear-gradient(135deg, rgba(23, 26, 56, 0.94), rgba(8, 9, 26, 0.82));
+  padding: 2.75rem;
+  box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(123, 123, 255, 0.06));
+  mask-image: linear-gradient(90deg, transparent, black 85%);
+}
+.hero-content {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+}
+.hero-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.pill {
+  border-radius: 9999px;
+  border: 1px solid rgba(123, 123, 255, 0.3);
+  background: rgba(123, 123, 255, 0.1);
+  padding: 0.25rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--color-iris);
+}
+.hero-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--color-faint);
+}
+.hero-role {
+  margin-left: auto;
+  border-radius: 9999px;
+  border: 1px solid rgba(47, 230, 200, 0.3);
+  background: rgba(47, 230, 200, 0.08);
+  padding: 0.25rem 0.7rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--color-teal);
+}
+.hero-title {
+  margin-top: 1rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  background: linear-gradient(120deg, #ffffff, #c9caff 55%, #8fe9dc);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-desc {
+  max-width: 44ch;
+  margin-top: 1rem;
+  color: var(--color-muted);
+  line-height: 1.7;
+}
+.hero-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.75rem;
+}
+.avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.9rem 0.3rem 0.3rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 9, 26, 0.5);
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.avatar-stack:hover {
+  transform: translateY(-1px);
+  border-color: rgba(123, 123, 255, 0.4);
+}
+.stack-avatar {
+  display: inline-grid;
+  width: 2.1rem;
+  height: 2.1rem;
+  place-items: center;
+  margin-left: -0.55rem;
+  border-radius: 9999px;
+  border: 2px solid var(--color-void);
+  background: linear-gradient(135deg, var(--color-iris), var(--color-teal));
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #08091a;
+}
+.stack-avatar:first-child {
+  margin-left: 0;
+}
+.stack-avatar.more {
+  background: rgba(123, 123, 255, 0.2);
+  color: var(--color-iris);
+}
+.stack-avatar.ghost {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-faint);
+}
+.stack-label {
+  margin-left: 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 0.85rem;
+  background: linear-gradient(135deg, var(--color-iris), #6fdfff);
+  padding: 0.8rem 1.35rem;
+  font-family: var(--font-display);
+  font-weight: 900;
+  color: #08091a;
+  box-shadow: 0 16px 38px rgba(123, 123, 255, 0.3);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.hero-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 22px 48px rgba(123, 123, 255, 0.45);
+}
+
+/* ── Núcleo de memoria (orbita) ── */
+.hero-orbit {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 12rem;
+  height: 12rem;
+  flex-shrink: 0;
+  place-items: center;
+}
+.orbit-ring {
+  position: absolute;
+  border-radius: 9999px;
+  border: 1px solid rgba(123, 123, 255, 0.25);
+}
+.orbit-ring.ring-1 {
+  inset: 0;
+  animation: spin 16s linear infinite;
+}
+.orbit-ring.ring-1::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -0.3rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 9999px;
+  background: var(--color-iris);
+  box-shadow: 0 0 14px var(--color-iris);
+}
+.orbit-ring.ring-2 {
+  inset: 1.7rem;
+  border-color: rgba(47, 230, 200, 0.22);
+  animation: spin 11s linear infinite reverse;
+}
+.orbit-ring.ring-2::after {
+  content: '';
+  position: absolute;
+  right: 0.1rem;
+  bottom: 0.4rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--color-teal);
+  box-shadow: 0 0 14px var(--color-teal);
+}
+.orbit-ring.ring-3 {
+  inset: 3.4rem;
+  border-color: rgba(255, 255, 255, 0.1);
+  animation: spin 8s linear infinite;
+}
+.orbit-core {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(23, 26, 56, 0.95), rgba(8, 9, 26, 0.95));
+  border: 1px solid rgba(123, 123, 255, 0.3);
+  box-shadow: 0 0 40px rgba(123, 123, 255, 0.25), inset 0 0 20px rgba(123, 123, 255, 0.1);
+}
+.orbit-core strong {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 900;
+  line-height: 1;
+  background: linear-gradient(120deg, var(--color-iris), var(--color-teal));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.orbit-core small {
+  margin-top: 0.15rem;
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ══════════════ STATS ══════════════ */
+.stats-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, 1fr);
+}
+.stat-card {
+  position: relative;
+  overflow: hidden;
   border-radius: 1rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: linear-gradient(135deg, rgba(23, 26, 56, 0.92), rgba(8, 9, 26, 0.72));
-  padding: 2rem;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+  background: linear-gradient(180deg, rgba(23, 26, 56, 0.7), rgba(17, 19, 43, 0.6));
+  padding: 1.35rem;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--color-iris), transparent);
+  opacity: 0.7;
+}
+.stat-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(123, 123, 255, 0.35);
+  box-shadow: 0 24px 50px -24px rgba(123, 123, 255, 0.5);
+}
+.stat-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.stat-icon {
+  display: grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  place-items: center;
+  border-radius: 0.65rem;
+  font-size: 1.1rem;
+}
+.stat-icon.icon-iris { background: rgba(123, 123, 255, 0.14); }
+.stat-icon.icon-teal { background: rgba(47, 230, 200, 0.14); }
+.stat-icon.icon-amber { background: rgba(255, 180, 84, 0.14); }
+.stat-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.stat-value {
+  display: block;
+  margin-top: 0.9rem;
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  font-weight: 900;
+  line-height: 1;
+  background: linear-gradient(120deg, #ffffff, #b9baff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.stat-hint {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.74rem;
+  color: var(--color-faint);
+}
+.stat-skeleton {
+  min-height: 8.5rem;
+}
+
+/* ══════════════ SECCIONES ══════════════ */
+.section-block {
+  position: relative;
+}
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.eyebrow-mono {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-teal);
+}
+.section-title-lg {
+  margin-top: 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 800;
+}
+.timeline-tools {
+  display: flex;
+  gap: 0.5rem;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 9, 26, 0.55);
+  padding: 0 0.9rem;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.search-box:focus-within {
+  border-color: var(--color-iris);
+  box-shadow: 0 0 0 3px rgba(123, 123, 255, 0.1);
+}
+.search-icon {
+  color: var(--color-faint);
+  font-size: 1.1rem;
+}
+.search-input {
+  width: min(16rem, 55vw);
+  border: none;
+  background: transparent;
+  padding: 0.7rem 0;
+  color: var(--color-text);
+  outline: none;
+}
+.ghost-btn {
+  border-radius: 0.8rem;
+  border: 1px solid rgba(123, 123, 255, 0.28);
+  background: rgba(123, 123, 255, 0.08);
+  padding: 0.7rem 1.1rem;
+  font-weight: 700;
+  color: var(--color-iris);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+.ghost-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(123, 123, 255, 0.16);
 }
 .primary-btn {
   display: inline-flex;
@@ -551,41 +1110,6 @@ onMounted(loadTimeline)
 }
 .primary-btn:hover {
   transform: translateY(-2px);
-}
-.refresh-btn {
-  border-radius: 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 0.7rem 1rem;
-  color: var(--color-muted);
-  transition: border-color 0.18s ease, color 0.18s ease;
-}
-.refresh-btn:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-  color: var(--color-text);
-}
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 9, 26, 0.6);
-  padding: 0 0.85rem;
-}
-.search-box:focus-within {
-  border-color: var(--color-iris);
-}
-.search-icon {
-  color: var(--color-faint);
-  font-size: 1.1rem;
-}
-.search-input {
-  width: min(16rem, 60vw);
-  border: none;
-  background: transparent;
-  padding: 0.7rem 0;
-  color: var(--color-text);
-  outline: none;
 }
 .vote-pill {
   border-radius: 9999px;
@@ -993,28 +1517,38 @@ onMounted(loadTimeline)
 .drawer-leave-to .drawer {
   transform: translateX(100%);
 }
-@media (max-width: 720px) {
-  .hero-panel {
-    align-items: stretch;
-    flex-direction: column;
-    padding: 1.35rem;
+/* ══════════════ RESPONSIVE ══════════════ */
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 1.75rem;
+  }
+  .hero-orbit {
+    display: none;
+  }
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+  .hero-role {
+    margin-left: 0;
   }
 }
-.stat-card {
-  border-radius: 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(17, 19, 43, 0.72);
-  padding: 1.1rem;
+@media (max-width: 640px) {
+  .crumb-sep,
+  .crumb-project {
+    display: none;
+  }
+  .timeline-tools {
+    width: 100%;
+  }
+  .search-box {
+    flex: 1;
+  }
 }
-.stat-card span {
-  display: block;
-  font-size: 0.8rem;
-  color: var(--color-muted);
-}
-.stat-card strong {
-  margin-top: 0.35rem;
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1.7rem;
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob,
+  .orbit-ring {
+    animation: none !important;
+  }
 }
 </style>
