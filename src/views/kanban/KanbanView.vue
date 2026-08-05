@@ -638,6 +638,17 @@ onMounted(async () => {
 
       <h4>{{ task.title }}</h4>
 
+      <RouterLink
+        v-if="task.decisionId"
+        class="task-decision-link"
+        :to="{ name: 'decision-detail', params: { projectId, decisionId: task.decisionId } }"
+        title="Ver la decisión que originó esta tarea"
+        @click.stop
+      >
+        <span class="task-decision-dot"></span>
+        Decisión #{{ task.decisionId }}
+      </RouterLink>
+
       <p class="task-description">
         {{ task.description || 'Sin descripción.' }}
       </p>
@@ -1854,6 +1865,33 @@ onMounted(async () => {
   font-size: 0.9rem;
   font-weight: 800;
   line-height: 1.35;
+}
+
+.task-decision-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(123, 123, 255, 0.3);
+  background: rgba(123, 123, 255, 0.1);
+  padding: 0.2rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #b8b9ff;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.task-decision-link:hover {
+  background: rgba(123, 123, 255, 0.2);
+  border-color: rgba(123, 123, 255, 0.5);
+}
+.task-decision-dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 9999px;
+  background: var(--color-iris);
+  box-shadow: 0 0 8px var(--color-iris);
 }
 
 .task-description {
